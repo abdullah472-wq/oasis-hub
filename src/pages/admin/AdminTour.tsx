@@ -19,7 +19,9 @@ import {
   Check,
   AlertTriangle,
   Gift,
+  Ticket,
 } from "lucide-react";
+import TourTicketCard from "@/components/tour/TourTicketCard";
 import { AdminLayout } from "@/components/admin/layout/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,6 +103,7 @@ export default function AdminTour() {
 
   // Copy helper
   const [copiedJersey, setCopiedJersey] = useState(false);
+  const [viewTicket, setViewTicket] = useState<TourRegistration | null>(null);
 
   const loadData = () => {
     setLoading(true);
@@ -254,6 +257,88 @@ export default function AdminTour() {
     setCopiedJersey(true);
     toast.success("জার্সি অর্ডারের তালিকা কপি করা হয়েছে! দর্জি বা প্রেসে পেস্ট করে পাঠাতে পারেন।");
     setTimeout(() => setCopiedJersey(false), 2500);
+  };
+
+  const handlePrintAdminTicket = () => {
+    const printContent = document.getElementById("admin-printable-ticket");
+    if (!printContent) {
+      window.print();
+      return;
+    }
+
+    const existingIframe = document.getElementById("ticket-admin-iframe");
+    if (existingIframe) {
+      existingIframe.remove();
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "ticket-admin-iframe";
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document || iframe.contentDocument;
+    if (!doc) {
+      window.print();
+      return;
+    }
+
+    doc.open();
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>শিক্ষা সফর ২০২৬ - বাস টিকেট (${viewTicket?.studentNameBn || "Student"})</title>
+          <link rel="preconnect" href="https://fonts.googleapis.com">
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+          <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+          <script src="https://cdn.tailwindcss.com"></script>
+          <style>
+            @page {
+              size: landscape;
+              margin: 6mm;
+            }
+            * {
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              color-adjust: exact !important;
+              box-sizing: border-box;
+            }
+            body {
+              font-family: 'Hind Siliguri', sans-serif;
+              margin: 0;
+              padding: 16px;
+              background: #ffffff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              min-height: 100vh;
+            }
+            .ticket-wrap {
+              width: 100%;
+              max-width: 850px;
+              margin: 0 auto;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="ticket-wrap">
+            ${printContent.outerHTML}
+          </div>
+        </body>
+      </html>
+    `);
+    doc.close();
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    }, 450);
   };
 
   // Export CSV
@@ -784,6 +869,16 @@ export default function AdminTour() {
 
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setViewTicket(item)}
+                              className="h-7 w-7 p-0 text-blue-600 hover:bg-blue-50"
+                              title="বাস টিকিট দেখুন ও প্রিন্ট করুন"
+                            >
+                              <Ticket className="w-3.5 h-3.5" />
+                            </Button>
+
                             {item.paymentStatus !== "paid" && (
                               <Button
                                 size="sm"
@@ -1099,6 +1194,42 @@ export default function AdminTour() {
           </DialogContent>
         </Dialog>
       </div>
+      {/* View & Print Single Ticket Modal */}
+      <Dialog open={!!viewTicket} onOpenChange={(open) => !open && setViewTicket(null)}>
+        <DialogContent className="max-w-4xl p-4 sm:p-6 rounded-3xl bg-slate-900 border-border text-white overflow-hidden max-h-[95vh] flex flex-col justify-between">
+          <DialogHeader className="pb-2">
+            <DialogTitle className="text-base sm:text-lg font-bold flex items-center justify-between text-white">
+              <span>অফিসিয়াল বাস টিকিট ({viewTicket?.studentNameBn} - সিট {viewTicket?.seatNumber})</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="overflow-x-auto py-2 my-auto px-1 flex justify-center w-full">
+            {viewTicket && (
+              <TourTicketCard
+                registration={viewTicket}
+                id="admin-printable-ticket"
+              />
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t border-white/10 mt-2">
+            <Button
+              onClick={handlePrintAdminTicket}
+              className="w-full sm:flex-1 py-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm gap-2"
+            >
+              <Printer className="w-4 h-4" />
+              <span>টিকিট প্রিন্ট করুন (Print Ticket)</span>
+            </Button>
+            <Button
+              onClick={() => setViewTicket(null)}
+              variant="outline"
+              className="w-full sm:w-auto py-5 px-6 rounded-xl border-white/20 text-white hover:bg-white/10"
+            >
+              বন্ধ করুন
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </AdminLayout>
   );
 }

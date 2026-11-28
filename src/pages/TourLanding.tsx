@@ -41,6 +41,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import TourTicketCard from "@/components/tour/TourTicketCard";
 import {
   getTourBuses,
   getTourSettings,
@@ -243,7 +244,85 @@ export default function TourLanding() {
   };
 
   const handlePrintTicket = () => {
-    window.print();
+    const printContent = document.getElementById("printable-ticket-content");
+    if (!printContent) {
+      window.print();
+      return;
+    }
+
+    const existingIframe = document.getElementById("ticket-print-iframe");
+    if (existingIframe) {
+      existingIframe.remove();
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "ticket-print-iframe";
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document || iframe.contentDocument;
+    if (!doc) {
+      window.print();
+      return;
+    }
+
+    doc.open();
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>শিক্ষা সফর ২০২৬ - বাস টিকেট (${generatedTicket?.studentNameBn || "Student"})</title>
+          <link rel="preconnect" href="https://fonts.googleapis.com">
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+          <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+          <script src="https://cdn.tailwindcss.com"></script>
+          <style>
+            @page {
+              size: landscape;
+              margin: 6mm;
+            }
+            * {
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              color-adjust: exact !important;
+              box-sizing: border-box;
+            }
+            body {
+              font-family: 'Hind Siliguri', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+              margin: 0;
+              padding: 16px;
+              background: #ffffff;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              min-height: 100vh;
+            }
+            .ticket-wrap {
+              width: 100%;
+              max-width: 850px;
+              margin: 0 auto;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="ticket-wrap">
+            ${printContent.outerHTML}
+          </div>
+        </body>
+      </html>
+    `);
+    doc.close();
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    }, 450);
   };
 
   const handleShareTicket = () => {
@@ -784,6 +863,50 @@ export default function TourLanding() {
                       />
                     </div>
 
+                    {/* Gender / লিঙ্গ (ছেলে / মেয়ে) */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-slate-700">
+                        শিক্ষার্থীর লিঙ্গ (ছেলে / মেয়ে) *
+                      </Label>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedBranch("boys");
+                            setSelectedSeat("");
+                          }}
+                          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+                            selectedBranch === "boys"
+                              ? "bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span className="text-base">👦</span>
+                          <span>ছাত্র (ছেলে)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedBranch("girls");
+                            setSelectedSeat("");
+                          }}
+                          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+                            selectedBranch === "girls"
+                              ? "bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-500/20"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span className="text-base">👧</span>
+                          <span>ছাত্রী (মেয়ে)</span>
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        {selectedBranch === "boys"
+                          ? "✓ ছাত্র শাখা: ছাত্রদের বাসের আসন তালিকা প্রদর্শিত হচ্ছে।"
+                          : "✓ ছাত্রী শাখা: ছাত্রীদের বাসের আসন তালিকা প্রদর্শিত হচ্ছে।"}
+                      </p>
+                    </div>
+
                     {/* Class / Grade */}
                     <div className="space-y-1.5">
                       <Label htmlFor="classGrade" className="text-xs font-semibold text-slate-700">
@@ -998,97 +1121,49 @@ export default function TourLanding() {
 
       {/* ================= DIGITAL TICKET / BOARDING PASS MODAL ================= */}
       <Dialog open={ticketModalOpen} onOpenChange={setTicketModalOpen}>
-        <DialogContent className="max-w-xl p-0 overflow-hidden rounded-3xl bg-slate-900 border-emerald-500/30 text-white">
-          <div ref={ticketRef} className="p-6 sm:p-8 space-y-6 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950">
-            {/* Ticket Header */}
-            <div className="flex items-start justify-between border-b border-white/10 pb-4">
-              <div>
-                <div className="text-[11px] font-bold text-emerald-400 uppercase tracking-widest">
-                  অফিসিয়াল বোর্ডিং পাস ও টিকিট
-                </div>
-                <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5">
-                  বার্ষিক শিক্ষা সফর – ২০২৬
-                </h3>
-                <p className="text-xs text-slate-300">আননূর তাহফিজুল কুরআন মাদ্রাসা</p>
-              </div>
+        <DialogContent className="max-w-4xl p-4 sm:p-6 rounded-3xl bg-slate-900 border-emerald-500/30 text-white overflow-hidden max-h-[95vh] flex flex-col justify-between">
+          <DialogHeader className="pb-2">
+            <DialogTitle className="text-base sm:text-lg font-bold flex items-center justify-between text-white">
+              <span>মাশাআল্লাহ! আপনার বাস টিকিট ইস্যু সম্পন্ন হয়েছে 🎉</span>
+            </DialogTitle>
+          </DialogHeader>
 
-              <div className="text-right">
-                <div className="text-[10px] text-slate-400 uppercase">টিকেট নং</div>
-                <div className="text-sm sm:text-base font-mono font-black text-amber-300">
-                  {generatedTicket?.ticketNumber}
-                </div>
-              </div>
-            </div>
+          {/* Ticket Display Container with horizontal scroll for mobile safety */}
+          <div className="overflow-x-auto py-2 my-auto px-1 flex justify-center w-full">
+            {generatedTicket && (
+              <TourTicketCard
+                registration={generatedTicket}
+                id="printable-ticket-content"
+              />
+            )}
+          </div>
 
-            {/* Ticket Center: Passenger & Seat Card */}
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-white/15 grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-              <div>
-                <span className="text-slate-400 block text-[10px]">শিক্ষার্থীর নাম</span>
-                <span className="font-bold text-white text-sm">{generatedTicket?.studentNameBn}</span>
-              </div>
+          {/* Dialog Action Buttons */}
+          <div className="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t border-white/10 mt-2">
+            <Button
+              onClick={handlePrintTicket}
+              className="w-full sm:flex-1 py-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm gap-2 shadow-lg shadow-emerald-500/20"
+            >
+              <Printer className="w-4 h-4" />
+              <span>টিকিট প্রিন্ট বা সেভ করুন (Print / Save Ticket)</span>
+            </Button>
 
-              <div>
-                <span className="text-slate-400 block text-[10px]">শিক্ষার্থী আইডি (ID)</span>
-                <span className="font-bold font-mono text-amber-300 text-sm">{generatedTicket?.studentId}</span>
-              </div>
+            <Button
+              onClick={handleShareTicket}
+              variant="outline"
+              className="w-full sm:flex-1 py-5 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-sm gap-2"
+            >
+              <Share2 className="w-4 h-4" />
+              <span>হোয়াটসঅ্যাপে শেয়ার করুন (Share Ticket)</span>
+            </Button>
 
-              <div>
-                <span className="text-slate-400 block text-[10px]">শ্রেণি / জামাত</span>
-                <span className="font-bold text-white text-sm">{generatedTicket?.classGrade}</span>
-              </div>
-
-              <div>
-                <span className="text-slate-400 block text-[10px]">নির্ধারিত বাস</span>
-                <span className="font-bold text-emerald-300 text-xs sm:text-sm">{generatedTicket?.busName}</span>
-              </div>
-
-              <div>
-                <span className="text-slate-400 block text-[10px]">বরাদ্দকৃত সিট নম্বর</span>
-                <span className="inline-block bg-blue-600 text-white font-mono font-black text-base px-2.5 py-0.5 rounded-lg mt-0.5">
-                  {generatedTicket?.seatNumber}
-                </span>
-              </div>
-
-              <div>
-                <span className="text-slate-400 block text-[10px]">জার্সির সাইজ</span>
-                <span className="font-bold text-amber-300 text-sm">{generatedTicket?.jerseySize}</span>
-              </div>
-            </div>
-
-            {/* Travel Guidelines */}
-            <div className="bg-emerald-950/40 border border-emerald-500/20 rounded-2xl p-4 text-xs space-y-1.5 text-slate-300">
-              <div className="flex items-center gap-2 text-emerald-300 font-bold">
-                <Clock className="w-3.5 h-3.5" />
-                <span>বাস ছাড়ার সময়: সকাল ০৮:০০ টা (২৮ ডিসেম্বর ২০২৬)</span>
-              </div>
-              <div className="flex items-center gap-2 text-slate-300">
-                <MapPin className="w-3.5 h-3.5 text-amber-300" />
-                <span>উপস্থিতির স্থান: আননূর তাহফিজুল কুরআন মাদ্রাসা প্রধান ক্যাম্পাস ভবন</span>
-              </div>
-              <p className="text-[11px] text-slate-400 pt-1">
-                * বাসে ওঠার সময় এই ডিজিটাল টিকিটটি মোবাইলে প্রদর্শন করতে হবে অথবা প্রিন্ট কপি সাথে রাখতে হবে।
-              </p>
-            </div>
-
-            {/* Actions: Save to phone / Share */}
-            <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-              <Button
-                onClick={handlePrintTicket}
-                className="w-full sm:flex-1 py-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm gap-2"
-              >
-                <Download className="w-4 h-4" />
-                <span>Save to Phone (টিকিট সেভ করুন)</span>
-              </Button>
-
-              <Button
-                onClick={handleShareTicket}
-                variant="outline"
-                className="w-full sm:flex-1 py-5 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-sm gap-2"
-              >
-                <Share2 className="w-4 h-4" />
-                <span>Share Ticket (শেয়ার করুন)</span>
-              </Button>
-            </div>
+            <Button
+              onClick={() => setTicketModalOpen(false)}
+              variant="ghost"
+              className="text-slate-400 hover:text-white text-xs px-4"
+            >
+              বন্ধ করুন
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
