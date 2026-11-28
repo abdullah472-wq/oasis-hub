@@ -383,3 +383,47 @@ export async function deleteAdmissionRule(id: string): Promise<void> {
     `Deleted admission rule: ${deletedItem?.rule_bn.slice(0, 30) || id}`
   );
 }
+
+// ================= ADMISSION SCHEDULE & COUNTDOWN SETTINGS =================
+export interface AdmissionScheduleSettings {
+  deadlineTarget: string; // e.g. "2026-11-30T23:59:59"
+  deadlineDateStrBn: string; // e.g. "৩০ নভেম্বর ২০২৬ (রাত ১১:৫৯)"
+  deadlineDateStrEn: string; // e.g. "30 November 2026 (11:59 PM)"
+  examTarget: string; // e.g. "2026-12-05T09:00:00"
+  examDateStrBn: string; // e.g. "০৫ ডিসেম্বর ২০২৬ (শনিবার, সকাল ৯:০০)"
+  examDateStrEn: string; // e.g. "05 December 2026 (Saturday, 9:00 AM)"
+  sessionYearBn: string; // e.g. "২০২৬-২০২৭"
+  sessionYearEn: string; // e.g. "2026-2027"
+}
+
+export const defaultAdmissionSchedule: AdmissionScheduleSettings = {
+  deadlineTarget: "2026-11-30T23:59:59",
+  deadlineDateStrBn: "৩০ নভেম্বর ২০২৬ (রাত ১১:৫৯)",
+  deadlineDateStrEn: "30 November 2026 (11:59 PM)",
+  examTarget: "2026-12-05T09:00:00",
+  examDateStrBn: "০৫ ডিসেম্বর ২০২৬ (শনিবার, সকাল ৯:০০)",
+  examDateStrEn: "05 December 2026 (Saturday, 9:00 AM)",
+  sessionYearBn: "২০২৬-২০২৭",
+  sessionYearEn: "2026-2027",
+};
+
+const SCHEDULE_CACHE_KEY = "annoor_admission_schedule_cache_v1";
+
+export function getAdmissionSchedule(): AdmissionScheduleSettings {
+  if (typeof window === "undefined") return defaultAdmissionSchedule;
+  try {
+    const raw = localStorage.getItem(SCHEDULE_CACHE_KEY);
+    if (!raw) return defaultAdmissionSchedule;
+    return { ...defaultAdmissionSchedule, ...JSON.parse(raw) };
+  } catch {
+    return defaultAdmissionSchedule;
+  }
+}
+
+export function saveAdmissionSchedule(settings: AdmissionScheduleSettings): AdmissionScheduleSettings {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(SCHEDULE_CACHE_KEY, JSON.stringify(settings));
+    window.dispatchEvent(new CustomEvent("admission_schedule_updated", { detail: settings }));
+  }
+  return settings;
+}

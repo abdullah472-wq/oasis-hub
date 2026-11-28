@@ -22,6 +22,7 @@ import {
   Ticket,
 } from "lucide-react";
 import TourTicketCard from "@/components/tour/TourTicketCard";
+import { downloadTicketAsPDF } from "@/lib/ticketPdfService";
 import { AdminLayout } from "@/components/admin/layout/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -104,6 +105,7 @@ export default function AdminTour() {
   // Copy helper
   const [copiedJersey, setCopiedJersey] = useState(false);
   const [viewTicket, setViewTicket] = useState<TourRegistration | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const loadData = () => {
     setLoading(true);
@@ -1214,16 +1216,42 @@ export default function AdminTour() {
 
           <div className="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t border-white/10 mt-2">
             <Button
+              onClick={async () => {
+                if (!viewTicket) return;
+                try {
+                  setDownloadingPdf(true);
+                  toast.loading("পিডিএফ প্রস্তুত হচ্ছে...");
+                  const fileName = `${viewTicket.ticketNumber}-${viewTicket.studentNameBn}-ticket.pdf`;
+                  await downloadTicketAsPDF("admin-printable-ticket", fileName);
+                  toast.dismiss();
+                  toast.success("পিডিএফ টিকেট সফলভাবে ডাউনলোড হয়েছে!");
+                } catch (err) {
+                  toast.dismiss();
+                  toast.error("পিডিএফ তৈরিতে সমস্যা হয়েছে। প্রিন্ট অপশনটি ব্যবহার করুন।");
+                } finally {
+                  setDownloadingPdf(false);
+                }
+              }}
+              disabled={downloadingPdf}
+              className="w-full sm:flex-1 py-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold text-sm gap-2"
+            >
+              <Download className="w-4 h-4" />
+              <span>{downloadingPdf ? "পিডিএফ প্রস্তুত হচ্ছে..." : "পিডিএফ ডাউনলোড করুন (Save PDF)"}</span>
+            </Button>
+
+            <Button
               onClick={handlePrintAdminTicket}
-              className="w-full sm:flex-1 py-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm gap-2"
+              variant="outline"
+              className="w-full sm:w-auto py-5 px-5 rounded-xl border-white/20 text-white hover:bg-white/10 gap-2 font-bold text-sm"
             >
               <Printer className="w-4 h-4" />
-              <span>টিকিট প্রিন্ট করুন (Print Ticket)</span>
+              <span>প্রিন্ট (Print)</span>
             </Button>
+
             <Button
               onClick={() => setViewTicket(null)}
-              variant="outline"
-              className="w-full sm:w-auto py-5 px-6 rounded-xl border-white/20 text-white hover:bg-white/10"
+              variant="ghost"
+              className="w-full sm:w-auto py-5 px-4 text-slate-400 hover:text-white text-xs"
             >
               বন্ধ করুন
             </Button>

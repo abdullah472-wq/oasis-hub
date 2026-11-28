@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import TourTicketCard from "@/components/tour/TourTicketCard";
+import { downloadTicketAsPDF } from "@/lib/ticketPdfService";
 import {
   getTourBuses,
   getTourSettings,
@@ -81,6 +82,7 @@ export default function TourLanding() {
   // Success Ticket Modal
   const [ticketModalOpen, setTicketModalOpen] = useState(false);
   const [generatedTicket, setGeneratedTicket] = useState<TourRegistration | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const ticketRef = useRef<HTMLDivElement>(null);
 
   // Countdown timer state
@@ -240,6 +242,23 @@ export default function TourLanding() {
       toast.error(err.message || "একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDownloadPDF = async () => {
+    if (!generatedTicket) return;
+    try {
+      setDownloadingPdf(true);
+      toast.loading("পিডিএফ প্রস্তুত হচ্ছে...");
+      const fileName = `${generatedTicket.ticketNumber}-${generatedTicket.studentNameBn}-ticket.pdf`;
+      await downloadTicketAsPDF("printable-ticket-content", fileName);
+      toast.dismiss();
+      toast.success("পিডিএফ টিকেট সফলভাবে ডাউনলোড হয়েছে!");
+    } catch (err: any) {
+      toast.dismiss();
+      toast.error("পিডিএফ ডাউনলোডে সমস্যা হয়েছে। সরাসরি প্রিন্ট বাটন ব্যবহার করুন।");
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -1141,26 +1160,36 @@ export default function TourLanding() {
           {/* Dialog Action Buttons */}
           <div className="flex flex-col sm:flex-row items-center gap-3 pt-3 border-t border-white/10 mt-2">
             <Button
+              onClick={handleDownloadPDF}
+              disabled={downloadingPdf}
+              className="w-full sm:flex-1 py-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 font-bold text-sm gap-2 shadow-lg shadow-emerald-500/20"
+            >
+              <Download className="w-4 h-4" />
+              <span>{downloadingPdf ? "পিডিএফ প্রস্তুত হচ্ছে..." : "পিডিএফ ডাউনলোড করুন (Save as PDF)"}</span>
+            </Button>
+
+            <Button
               onClick={handlePrintTicket}
-              className="w-full sm:flex-1 py-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm gap-2 shadow-lg shadow-emerald-500/20"
+              variant="outline"
+              className="w-full sm:w-auto py-5 px-5 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-sm gap-2"
             >
               <Printer className="w-4 h-4" />
-              <span>টিকিট প্রিন্ট বা সেভ করুন (Print / Save Ticket)</span>
+              <span>প্রিন্ট (Print)</span>
             </Button>
 
             <Button
               onClick={handleShareTicket}
               variant="outline"
-              className="w-full sm:flex-1 py-5 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-sm gap-2"
+              className="w-full sm:w-auto py-5 px-5 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-sm gap-2"
             >
               <Share2 className="w-4 h-4" />
-              <span>হোয়াটসঅ্যাপে শেয়ার করুন (Share Ticket)</span>
+              <span>শেয়ার (Share)</span>
             </Button>
 
             <Button
               onClick={() => setTicketModalOpen(false)}
               variant="ghost"
-              className="text-slate-400 hover:text-white text-xs px-4"
+              className="text-slate-400 hover:text-white text-xs px-3"
             >
               বন্ধ করুন
             </Button>

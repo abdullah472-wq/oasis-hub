@@ -14,6 +14,10 @@ import {
   Sparkles,
   ShieldCheck,
   Building,
+  Calendar,
+  Save,
+  Clock,
+  GraduationCap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -38,18 +42,23 @@ import {
   saveFeeItem,
   getAdmissionRules,
   deleteAdmissionRule,
+  getAdmissionSchedule,
+  saveAdmissionSchedule,
   type FeeStructureItem,
   type AdmissionRuleItem,
+  type AdmissionScheduleSettings,
 } from "@/lib/admissionInfo";
 import { FeeItemDialog } from "./FeeItemDialog";
 import { AdmissionRuleDialog } from "./AdmissionRuleDialog";
 
 export const AdmissionInfoManager = () => {
   const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"fees" | "rules">("fees");
+  const [activeTab, setActiveTab] = useState<"fees" | "rules" | "schedule">("fees");
 
   const [fees, setFees] = useState<FeeStructureItem[]>([]);
   const [rules, setRules] = useState<AdmissionRuleItem[]>([]);
+  const [scheduleData, setScheduleData] = useState<AdmissionScheduleSettings>(() => getAdmissionSchedule());
+  const [savingSchedule, setSavingSchedule] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -225,6 +234,10 @@ export const AdmissionInfoManager = () => {
             <TabsTrigger value="rules" className="font-bengali text-xs gap-2 rounded-lg">
               <FileText className="h-3.5 w-3.5" />
               <span>{t("ভর্তির নিয়ম ও ডকুমেন্টস", "Rules & Documents")} ({rules.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="schedule" className="font-bengali text-xs gap-2 rounded-lg">
+              <Calendar className="h-3.5 w-3.5" />
+              <span>{t("সময়সূচি ও কাউন্টডাউন", "Schedule & Timer")}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -446,6 +459,182 @@ export const AdmissionInfoManager = () => {
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* TAB 3: SCHEDULE & COUNTDOWN */}
+        <TabsContent value="schedule" className="mt-0">
+          <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
+              <div>
+                <h3 className="font-bengali text-lg font-bold text-foreground flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-primary" />
+                  <span>{t("ভর্তি পরীক্ষার সময়সূচি ও লাইভ কাউন্টডাউন কনফিগারেশন", "Admission Schedule & Countdown Configuration")}</span>
+                </h3>
+                <p className="font-bengali text-xs text-muted-foreground mt-0.5">
+                  {t(
+                    "এখানে তারিখ ও সময় পরিবর্তন করলে ওয়েবসাইটের হোমপেজ, ভর্তি পাতা ও ভাসমান ব্যানারের কাউন্টডাউন তাৎক্ষণিকভাবে আপডেট হবে।",
+                    "Updates to dates and times will immediately reflect across homepage banners, admission pages, and floating timers."
+                  )}
+                </p>
+              </div>
+
+              <Button
+                onClick={() => {
+                  saveAdmissionSchedule(scheduleData);
+                  toast.success(t("সময়সূচি ও লাইভ কাউন্টডাউন সফলভাবে সংরক্ষিত হয়েছে!", "Admission schedule saved successfully!"));
+                }}
+                className="bg-primary text-primary-foreground font-bengali text-xs gap-2 rounded-xl"
+              >
+                <Save className="h-4 w-4" />
+                <span>{t("সময়সূচি সংরক্ষণ করুন", "Save Schedule")}</span>
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Section 1: Session Year */}
+              <div className="md:col-span-2 p-4 rounded-xl border border-border/70 bg-muted/20 space-y-3">
+                <h4 className="text-sm font-bold font-bengali text-foreground flex items-center gap-2">
+                  <GraduationCap className="h-4 w-4 text-primary" />
+                  <span>{t("ভর্তি শিক্ষাবর্ষ (Academic Session)", "Academic Session")}</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground font-bengali">
+                      {t("শিক্ষাবর্ষ (বাংলায়)", "Session (Bengali)")} *
+                    </label>
+                    <Input
+                      value={scheduleData.sessionYearBn}
+                      onChange={(e) => setScheduleData({ ...scheduleData, sessionYearBn: e.target.value })}
+                      placeholder="e.g. ২০২৬-২০২৭"
+                      className="font-bengali text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-muted-foreground font-bengali">
+                      {t("শিক্ষাবর্ষ (ইংরেজিতে)", "Session (English)")} *
+                    </label>
+                    <Input
+                      value={scheduleData.sessionYearEn}
+                      onChange={(e) => setScheduleData({ ...scheduleData, sessionYearEn: e.target.value })}
+                      placeholder="e.g. 2026-2027"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Application Submission Deadline */}
+              <div className="p-5 rounded-xl border border-border/70 bg-muted/20 space-y-4">
+                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                  <Clock className="h-4 w-4" />
+                  <h4 className="text-sm font-bold font-bengali">
+                    {t("১. আবেদন জমা দেওয়ার শেষ সময় (Deadline)", "1. Application Submission Deadline")}
+                  </h4>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground font-bengali">
+                    {t("তারিখ ও সময় নির্বাচন করুন (Date & Time Picker)", "Target Date & Time")} *
+                  </label>
+                  <Input
+                    type="datetime-local"
+                    value={scheduleData.deadlineTarget.slice(0, 16)}
+                    onChange={(e) => {
+                      const newTarget = e.target.value ? `${e.target.value}:00` : scheduleData.deadlineTarget;
+                      setScheduleData({ ...scheduleData, deadlineTarget: newTarget });
+                    }}
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground font-bengali">
+                    {t("ওয়েবসাইটে প্রদর্শিত লেখা (বাংলা)", "Display Text (Bengali)")} *
+                  </label>
+                  <Input
+                    value={scheduleData.deadlineDateStrBn}
+                    onChange={(e) => setScheduleData({ ...scheduleData, deadlineDateStrBn: e.target.value })}
+                    placeholder="e.g. ৩০ নভেম্বর ২০২৬ (রাত ১১:৫৯)"
+                    className="font-bengali text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground font-bengali">
+                    {t("ওয়েবসাইটে প্রদর্শিত লেখা (ইংরেজি)", "Display Text (English)")} *
+                  </label>
+                  <Input
+                    value={scheduleData.deadlineDateStrEn}
+                    onChange={(e) => setScheduleData({ ...scheduleData, deadlineDateStrEn: e.target.value })}
+                    placeholder="e.g. 30 November 2026 (11:59 PM)"
+                    className="font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Section 3: Admission Test Date */}
+              <div className="p-5 rounded-xl border border-border/70 bg-muted/20 space-y-4">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                  <GraduationCap className="h-4 w-4" />
+                  <h4 className="text-sm font-bold font-bengali">
+                    {t("২. ভর্তি পরীক্ষা ও মৌখিক যাচাইয়ের দিন (Exam Date)", "2. Admission Test Date & Time")}
+                  </h4>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground font-bengali">
+                    {t("পরীক্ষার তারিখ ও সময় (Date & Time Picker)", "Target Date & Time")} *
+                  </label>
+                  <Input
+                    type="datetime-local"
+                    value={scheduleData.examTarget.slice(0, 16)}
+                    onChange={(e) => {
+                      const newTarget = e.target.value ? `${e.target.value}:00` : scheduleData.examTarget;
+                      setScheduleData({ ...scheduleData, examTarget: newTarget });
+                    }}
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground font-bengali">
+                    {t("ওয়েবসাইটে প্রদর্শিত লেখা (বাংলা)", "Display Text (Bengali)")} *
+                  </label>
+                  <Input
+                    value={scheduleData.examDateStrBn}
+                    onChange={(e) => setScheduleData({ ...scheduleData, examDateStrBn: e.target.value })}
+                    placeholder="e.g. ০৫ ডিসেম্বর ২০২৬ (শনিবার, সকাল ৯:০০)"
+                    className="font-bengali text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground font-bengali">
+                    {t("ওয়েবসাইটে প্রদর্শিত লেখা (ইংরেজি)", "Display Text (English)")} *
+                  </label>
+                  <Input
+                    value={scheduleData.examDateStrEn}
+                    onChange={(e) => setScheduleData({ ...scheduleData, examDateStrEn: e.target.value })}
+                    placeholder="e.g. 05 December 2026 (Saturday, 9:00 AM)"
+                    className="font-mono text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <Button
+                onClick={() => {
+                  saveAdmissionSchedule(scheduleData);
+                  toast.success(t("সময়সূচি ও লাইভ কাউন্টডাউন সফলভাবে সংরক্ষিত হয়েছে!", "Admission schedule saved successfully!"));
+                }}
+                className="bg-primary text-primary-foreground font-bengali text-xs gap-2 rounded-xl py-5 px-6 shadow-md"
+              >
+                <Save className="h-4 w-4" />
+                <span>{t("সকল পরিবর্তন সংরক্ষণ করুন (Save All Changes)", "Save All Changes")}</span>
+              </Button>
             </div>
           </div>
         </TabsContent>

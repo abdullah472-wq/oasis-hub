@@ -10,6 +10,7 @@ import {
   Flame,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getAdmissionSchedule } from "@/lib/admissionInfo";
 
 const toBnDigit = (num: number | string): string => {
   const bnDigits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
@@ -30,8 +31,15 @@ export const AdmissionFloatingFAB = () => {
   const [dismissed, setDismissed] = useState(false);
   const [minimized, setMinimized] = useState(false);
 
-  // Target deadline: 30 November 2026
-  const deadlineTimestamp = new Date("2026-11-30T23:59:59").getTime();
+  const [schedule, setSchedule] = useState(() => getAdmissionSchedule());
+  useEffect(() => {
+    const handleUpdate = () => setSchedule(getAdmissionSchedule());
+    window.addEventListener("admission_schedule_updated", handleUpdate);
+    return () => window.removeEventListener("admission_schedule_updated", handleUpdate);
+  }, []);
+
+  // Dynamic deadline timestamp
+  const deadlineTimestamp = new Date(schedule.deadlineTarget).getTime();
   const [daysLeft, setDaysLeft] = useState(() => {
     const diff = deadlineTimestamp - Date.now();
     return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSiteSettings } from "@/lib/siteSettings";
+import { getAdmissionSchedule, type AdmissionScheduleSettings } from "@/lib/admissionInfo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -48,15 +49,23 @@ export const AdmissionCountdownBanner = ({
   const { settings } = useSiteSettings();
   const isBn = language === "bn";
 
+  const [schedule, setSchedule] = useState<AdmissionScheduleSettings>(() => getAdmissionSchedule());
+
+  useEffect(() => {
+    const handleUpdate = () => setSchedule(getAdmissionSchedule());
+    window.addEventListener("admission_schedule_updated", handleUpdate);
+    return () => window.removeEventListener("admission_schedule_updated", handleUpdate);
+  }, []);
+
   // Milestones
   const targets = {
     deadline: {
       id: "deadline",
       titleBn: "আবেদন জমা দেওয়ার শেষ তারিখ",
       titleEn: "Application Submission Deadline",
-      dateStrBn: "৩০ নভেম্বর ২০২৬ (রাত ১১:৫৯)",
-      dateStrEn: "30 November 2026 (11:59 PM)",
-      targetDate: new Date("2026-11-30T23:59:59").getTime(),
+      dateStrBn: schedule.deadlineDateStrBn,
+      dateStrEn: schedule.deadlineDateStrEn,
+      targetDate: new Date(schedule.deadlineTarget).getTime(),
       badgeBn: "আবেদনের শেষ সময়",
       badgeEn: "Apply Deadline",
       icon: Clock,
@@ -65,9 +74,9 @@ export const AdmissionCountdownBanner = ({
       id: "exam",
       titleBn: "ভর্তি পরীক্ষা ও মৌখিক যাচাই",
       titleEn: "Admission Test & Interview",
-      dateStrBn: "০৫ ডিসেম্বর ২০২৬ (শনিবার, সকাল ৯:০০)",
-      dateStrEn: "05 December 2026 (Saturday, 9:00 AM)",
-      targetDate: new Date("2026-12-05T09:00:00").getTime(),
+      dateStrBn: schedule.examDateStrBn,
+      dateStrEn: schedule.examDateStrEn,
+      targetDate: new Date(schedule.examTarget).getTime(),
       badgeBn: "ভর্তি পরীক্ষার দিন",
       badgeEn: "Exam Date",
       icon: GraduationCap,
@@ -176,7 +185,7 @@ export const AdmissionCountdownBanner = ({
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
                 </span>
                 <Flame className="h-3.5 w-3.5 text-amber-400" />
-                <span>{t("ভর্তি শিক্ষাবর্ষ ২০২৬-২০২৭", "Academic Year 2026-2027")}</span>
+                <span>{isBn ? `ভর্তি শিক্ষাবর্ষ ${schedule.sessionYearBn}` : `Academic Year ${schedule.sessionYearEn}`}</span>
               </span>
 
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/20 px-3 py-1 text-xs font-medium text-amber-200 border border-accent/30 font-bengali">
@@ -328,7 +337,7 @@ export const AdmissionCountdownBanner = ({
                 <span>{t("ভর্তি কার্যক্রমের গুরুত্বপূর্ণ ধাপসমূহ", "Key Admission Milestones")}</span>
               </h4>
               <span className="font-bengali text-xs text-amber-200">
-                {t("শিক্ষাবর্ষ ২০২৬-২০২৭", "Academic Session 2026-2027")}
+                {isBn ? `শিক্ষাবর্ষ ${schedule.sessionYearBn}` : `Academic Session ${schedule.sessionYearEn}`}
               </span>
             </div>
 
