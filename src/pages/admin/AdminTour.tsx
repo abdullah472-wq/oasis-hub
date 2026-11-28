@@ -132,7 +132,8 @@ export default function AdminTour() {
         const matchPhone = r.guardianPhone.includes(q);
         const matchTicket = r.ticketNumber.toLowerCase().includes(q);
         const matchSeat = r.seatNumber.toLowerCase().includes(q);
-        if (!matchId && !matchName && !matchPhone && !matchTicket && !matchSeat) return false;
+        const matchClass = (r.classGrade || "").toLowerCase().includes(q);
+        if (!matchId && !matchName && !matchPhone && !matchTicket && !matchSeat && !matchClass) return false;
       }
 
       // Branch
@@ -978,14 +979,34 @@ export default function AdminTour() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">শ্রেণি *</Label>
-                  <Input
+                  <Label className="text-xs font-semibold">শ্রেণি / জামাত *</Label>
+                  <select
                     required
-                    placeholder="শ্রেণি..."
                     value={offlineClass}
                     onChange={(e) => setOfflineClass(e.target.value)}
-                    className="text-xs"
-                  />
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs ring-offset-background file:border-0 file:bg-transparent file:text-xs file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  >
+                    <option value="">-- শ্রেণি নির্বাচন করুন --</option>
+                    <optgroup label="সাধারণ শ্রেণি (Play থেকে ১০ম)">
+                      <option value="প্লে (Play)">প্লে (Play)</option>
+                      <option value="নার্সারি (Nursery)">নার্সারি (Nursery)</option>
+                      <option value="১ম শ্রেণি (Class 1)">১ম শ্রেণি (Class 1)</option>
+                      <option value="২য় শ্রেণি (Class 2)">২য় শ্রেণি (Class 2)</option>
+                      <option value="৩য় শ্রেণি (Class 3)">৩য় শ্রেণি (Class 3)</option>
+                      <option value="৪র্থ শ্রেণি (Class 4)">৪র্থ শ্রেণি (Class 4)</option>
+                      <option value="৫ম শ্রেণি (Class 5)">৫ম শ্রেণি (Class 5)</option>
+                      <option value="৬ষ্ঠ শ্রেণি (Class 6)">৬ষ্ঠ শ্রেণি (Class 6)</option>
+                      <option value="৭ম শ্রেণি (Class 7)">৭ম শ্রেণি (Class 7)</option>
+                      <option value="৮ম শ্রেণি (Class 8)">৮ম শ্রেণি (Class 8)</option>
+                      <option value="৯ম শ্রেণি (Class 9)">৯ম শ্রেণি (Class 9)</option>
+                      <option value="১০ম শ্রেণি (Class 10)">১০ম শ্রেণি (Class 10)</option>
+                    </optgroup>
+                    <optgroup label="কুরআন ও হিফজ বিভাগ">
+                      <option value="নূরানী বিভাগ (Noorani)">নূরানী বিভাগ (Noorani)</option>
+                      <option value="নাজেরা বিভাগ (Nazera)">নাজেরা বিভাগ (Nazera)</option>
+                      <option value="হিফজুল কুরআন বিভাগ (Hifz)">হিফজুল কুরআন বিভাগ (Hifz)</option>
+                    </optgroup>
+                  </select>
                 </div>
 
                 <div className="space-y-1">

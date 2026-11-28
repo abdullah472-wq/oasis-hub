@@ -59,3 +59,23 @@ export interface TourSettings {
   freeAdmissionDeadline: string; // "২৮ ডিসেম্বর ২০২৬"
   emergencyHotlines: string[];
 }
+
+export const TOUR_CLASS_OPTIONS = [
+  "প্লে (Play)",
+  "নার্সারি (Nursery)",
+  "১ম শ্রেণি (Class 1)",
+  "২য় শ্রেণি (Class 2)",
+  "৩য় শ্রেণি (Class 3)",
+  "৪র্থ শ্রেণি (Class 4)",
+  "৫ম শ্রেণি (Class 5)",
+  "৬ষ্ঠ শ্রেণি (Class 6)",
+  "৭ম শ্রেণি (Class 7)",
+  "৮ম শ্রেণি (Class 8)",
+  "৯ম শ্রেণি (Class 9)",
+  "১০ম শ্রেণি (Class 10)",
+  "নূরানী বিভাগ (Noorani)",
+  "নাজেরা বিভাগ (Nazera)",
+  "হিফজুল কুরআন বিভাগ (Hifz)",
+] as const;
+
+export type TourClassGrade = typeof TOUR_CLASS_OPTIONS[number];
