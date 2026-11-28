@@ -19,6 +19,7 @@ import {
   UserCheck,
   MessageSquareQuote,
   Award,
+  Bus,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -80,6 +81,13 @@ export const adminNavItems = [
     path: "/admin/admissions",
     icon: UserCheck,
     badge: "নতুন",
+  },
+  {
+    titleBn: "শিক্ষা সফর ২০২৬",
+    titleEn: "Study Tour 2026",
+    path: "/admin/tour",
+    icon: Bus,
+    badge: "সফর",
   },
   {
     titleBn: "ফি ও ভর্তি তথ্য",

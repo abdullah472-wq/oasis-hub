@@ -37,6 +37,8 @@ const Huffaz = lazy(() => import("./pages/Huffaz"));
 const Downloads = lazy(() => import("./pages/Downloads"));
 const Sitemap = lazy(() => import("./pages/Sitemap"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const TourLanding = lazy(() => import("./pages/TourLanding"));
+const AdminTour = lazy(() => import("./pages/admin/AdminTour"));
 
 // Modular Supabase Single-Institution CMS Admin Pages
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
@@ -189,6 +191,12 @@ const ROUTE_PAGE_METAS: Record<
     descBn: "শিক্ষার্থী ও অভিভাবকদের তথ্যের নিরাপত্তা, সুরক্ষা ও গোপনীয়তা সংক্রান্ত প্রাতিষ্ঠানিক নীতিমালা।",
     descEn: "Institutional privacy policy regarding data protection, security, and guardian consent.",
   },
+  "/tour-2026": {
+    bn: "শিক্ষা সফর ২০২৬",
+    en: "Study Tour 2026",
+    descBn: "বার্ষিক শিক্ষা সফর ২০২৬ (নন্দন পার্ক, সাভার) — আননূর তাহফিজুল কুরআন মাদ্রাসা। বাসের আসন বুকিং ও ডিজিটাল টিকিট।",
+    descEn: "Annual Study Tour 2026 (Nandan Park, Savar) — Annoor Tahfizul Quran Madrasa. Bus seat booking and e-ticket.",
+  },
 };
 
 const AppShell = () => {
@@ -297,11 +305,14 @@ const AppShell = () => {
               <Route path="/contact" element={<Contact />} />
               <Route path="/sitemap" element={<Sitemap />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+              <Route path="/tour-2026" element={<TourLanding />} />
+              <Route path="/tour" element={<Navigate to="/tour-2026" replace />} />
 
               {/* Modular CMS Admin Routes */}
               <Route path="/admin/login" element={<AdminLogin />} />
               <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
+              <Route path="/admin/tour" element={<AdminTour />} />
               <Route path="/admin/notices" element={<AdminNotices />} />
               <Route path="/admin/curriculum" element={<AdminCurriculum />} />
               <Route path="/admin/downloads" element={<AdminDownloads />} />

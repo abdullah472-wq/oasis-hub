@@ -1,0 +1,1076 @@
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { Link } from "react-router-dom";
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  Bus,
+  Utensils,
+  Shirt,
+  Ticket,
+  Sparkles,
+  Phone,
+  CheckCircle2,
+  AlertCircle,
+  Download,
+  Share2,
+  Users,
+  Compass,
+  ArrowRight,
+  ShieldCheck,
+  Award,
+  ChevronRight,
+  Printer,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import {
+  getTourBuses,
+  getTourSettings,
+  getTourRegistrations,
+  generateBusSeatMatrix,
+  registerStudentForTour,
+  TourStats,
+  calculateTourStats,
+} from "@/lib/tourService";
+import type {
+  TourBus,
+  TourSeat,
+  TourRegistration,
+  TourBranch,
+  JerseySize,
+} from "@/types/tour";
+
+export default function TourLanding() {
+  const settings = getTourSettings();
+  const [buses, setBuses] = useState<TourBus[]>([]);
+  const [registrations, setRegistrations] = useState<TourRegistration[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState<TourBranch>("boys");
+  const [selectedBusId, setSelectedBusId] = useState<string>("");
+  const [selectedSeat, setSelectedSeat] = useState<string>("");
+
+  // Form inputs
+  const [studentId, setStudentId] = useState("");
+  const [studentNameBn, setStudentNameBn] = useState("");
+  const [classGrade, setClassGrade] = useState("");
+  const [guardianPhone, setGuardianPhone] = useState("");
+  const [guardianName, setGuardianName] = useState("");
+  const [jerseySize, setJerseySize] = useState<JerseySize>("M");
+  const [paymentMethod, setPaymentMethod] = useState<"cash_office" | "bkash" | "free_offer">("cash_office");
+  const [transactionId, setTransactionId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  // Success Ticket Modal
+  const [ticketModalOpen, setTicketModalOpen] = useState(false);
+  const [generatedTicket, setGeneratedTicket] = useState<TourRegistration | null>(null);
+  const ticketRef = useRef<HTMLDivElement>(null);
+
+  // Countdown timer state
+  const [timeLeft, setTimeLeft] = useState({
+    days: 0,
+    hours: 0,
+    minutes: 0,
+    seconds: 0,
+  });
+
+  const loadData = () => {
+    const loadedBuses = getTourBuses();
+    const loadedRegs = getTourRegistrations();
+    setBuses(loadedBuses);
+    setRegistrations(loadedRegs);
+  };
+
+  useEffect(() => {
+    loadData();
+    window.addEventListener("tour_buses_updated", loadData);
+    window.addEventListener("tour_registrations_updated", loadData);
+    return () => {
+      window.removeEventListener("tour_buses_updated", loadData);
+      window.removeEventListener("tour_registrations_updated", loadData);
+    };
+  }, []);
+
+  // Filter buses matching current branch
+  const branchBuses = useMemo(() => {
+    return buses.filter((b) => b.branch === selectedBranch && b.isActive);
+  }, [buses, selectedBranch]);
+
+  // Set default bus when branch changes
+  useEffect(() => {
+    if (branchBuses.length > 0) {
+      if (!branchBuses.some((b) => b.id === selectedBusId)) {
+        setSelectedBusId(branchBuses[0].id);
+        setSelectedSeat("");
+      }
+    } else {
+      setSelectedBusId("");
+      setSelectedSeat("");
+    }
+  }, [branchBuses, selectedBusId]);
+
+  // Seat matrix for selected bus
+  const seats = useMemo(() => {
+    if (!selectedBusId) return [];
+    return generateBusSeatMatrix(selectedBusId);
+  }, [selectedBusId, registrations]);
+
+  // Available seats count in selected bus
+  const availableSeatCount = useMemo(() => {
+    return seats.filter((s) => !s.isBooked && !s.isReservedForStaff).length;
+  }, [seats]);
+
+  // Selected bus object
+  const currentBus = useMemo(() => {
+    return buses.find((b) => b.id === selectedBusId);
+  }, [buses, selectedBusId]);
+
+  // Countdown Calculation (Target: 28 Dec 2026, 08:00:00 AM)
+  useEffect(() => {
+    const targetDate = new Date("2026-12-28T08:00:00+06:00").getTime();
+
+    const updateCountdown = () => {
+      const now = new Date().getTime();
+      const difference = targetDate - now;
+
+      if (difference <= 0) {
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        return;
+      }
+
+      const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((difference % (1000 * 60)) / 1000);
+
+      setTimeLeft({ days, hours, minutes, seconds });
+    };
+
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Handle Form Submit
+  const handleBookingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!studentId.trim()) {
+      toast.error("শিক্ষার্থী আইডি (Student ID) দেওয়া বাধ্যতামূলক!");
+      return;
+    }
+
+    if (!studentNameBn.trim()) {
+      toast.error("শিক্ষার্থীর নাম বাংলায় প্রদান করুন!");
+      return;
+    }
+
+    if (!classGrade.trim()) {
+      toast.error("শ্রেণি / জামাত উল্লেখ করুন!");
+      return;
+    }
+
+    if (!guardianPhone.trim()) {
+      toast.error("অভিভাবকের মোবাইল নম্বর প্রদান করুন!");
+      return;
+    }
+
+    if (!selectedBusId) {
+      toast.error("অনুগ্রহ করে একটি বাস নির্বাচন করুন!");
+      return;
+    }
+
+    if (!selectedSeat) {
+      toast.error("অনুগ্রহ করে বাসের সিট ম্যাপ থেকে আপনার পছন্দের আসন (সিট) বেছে নিন!");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await registerStudentForTour({
+        studentId: studentId.trim(),
+        studentNameBn: studentNameBn.trim(),
+        branch: selectedBranch,
+        classGrade: classGrade.trim(),
+        guardianName: guardianName.trim(),
+        guardianPhone: guardianPhone.trim(),
+        busId: selectedBusId,
+        seatNumber: selectedSeat,
+        jerseySize,
+        paymentMethod,
+        transactionId: transactionId.trim(),
+      });
+
+      if (!result.success || !result.registration) {
+        toast.error(result.error || "বুকিং সম্পন্ন করতে ব্যর্থ হয়েছে।");
+        return;
+      }
+
+      toast.success("মাশাআল্লাহ! শিক্ষা সফরের সিট বুকিং সফল হয়েছে।");
+      setGeneratedTicket(result.registration);
+      setTicketModalOpen(true);
+
+      // Reset form
+      setStudentId("");
+      setStudentNameBn("");
+      setClassGrade("");
+      setGuardianPhone("");
+      setGuardianName("");
+      setSelectedSeat("");
+      setTransactionId("");
+      loadData();
+    } catch (err: any) {
+      toast.error(err.message || "একটি অপ্রত্যাশিত ত্রুটি ঘটেছে।");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePrintTicket = () => {
+    window.print();
+  };
+
+  const handleShareTicket = () => {
+    if (!generatedTicket) return;
+    const shareText = `*আননূর তাহফিজুল কুরআন মাদ্রাসা - শিক্ষা সফর ২০২৬* 🚌\n` +
+      `শিক্ষার্থী: ${generatedTicket.studentNameBn} (আইডি: ${generatedTicket.studentId})\n` +
+      `টিকেট নং: ${generatedTicket.ticketNumber}\n` +
+      `বাস: ${generatedTicket.busName}\n` +
+      `সিট নং: ${generatedTicket.seatNumber}\n` +
+      `জার্সি: ${generatedTicket.jerseySize}\n` +
+      `গন্তব্য: নন্দন পার্ক, সাভার | তারিখ: ২৮ ডিসেম্বর ২০২৬ (সকাল ৮:০০ টা)`;
+
+    if (navigator.share) {
+      navigator.share({
+        title: "শিক্ষা সফর ২০২৬ - ডিজিটাল টিকিট",
+        text: shareText,
+      }).catch(() => {
+        // Fallback
+        navigator.clipboard.writeText(shareText);
+        toast.success("টিকিটের তথ্য ক্লিপবোর্ডে কপি করা হয়েছে!");
+      });
+    } else {
+      navigator.clipboard.writeText(shareText);
+      toast.success("টিকিটের বিবরণ ক্লিপবোর্ডে কপি করা হয়েছে!");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-bengali text-slate-900">
+      {/* ================= 1. HERO SECTION ================= */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-950 text-white pt-16 pb-24 lg:pt-20 lg:pb-32">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-500/15 via-transparent to-transparent pointer-events-none" />
+
+        <div className="container mx-auto px-4 relative z-10">
+          <div className="max-w-4xl mx-auto text-center space-y-6">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs sm:text-sm font-semibold backdrop-blur-md">
+              <Sparkles className="w-4 h-4 text-amber-300" />
+              <span>আননূর তাহফিজুল কুরআন মাদ্রাসা • বাৎসরিক মেগা ইভেন্ট</span>
+            </div>
+
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
+              বার্ষিক শিক্ষা সফর – ২০২৬
+              <span className="block text-2xl sm:text-4xl text-amber-300 font-bold mt-2">
+                রোমাঞ্চকর নন্দন পার্ক, সাভার
+              </span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-slate-200 max-w-2xl mx-auto leading-relaxed">
+              সহপাঠী ও শ্রদ্ধাভাজন ওস্তাদগণের সাথে নির্মল আনন্দ, বিনোদন ও শিক্ষণীয় অভিজ্ঞতায় ভরপুর একটি স্মরণীয় দিন! এখনই আপনার পছন্দের বাসের আসন নিশ্চিত করুন।
+            </p>
+
+            {/* Core Info Highlights */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-3xl mx-auto pt-4 text-left">
+              <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-3.5">
+                <div className="flex items-center gap-2 text-amber-300 text-xs font-semibold mb-1">
+                  <MapPin className="w-4 h-4" />
+                  <span>গন্তব্য</span>
+                </div>
+                <div className="font-bold text-sm sm:text-base text-white">নন্দন পার্ক, সাভার</div>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-3.5">
+                <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold mb-1">
+                  <Calendar className="w-4 h-4" />
+                  <span>ভ্রমণের তারিখ</span>
+                </div>
+                <div className="font-bold text-sm sm:text-base text-white">২৮ ডিসেম্বর ২০২৬ (সোম)</div>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-3.5">
+                <div className="flex items-center gap-2 text-cyan-300 text-xs font-semibold mb-1">
+                  <Clock className="w-4 h-4" />
+                  <span>বাস ছাড়ার সময়</span>
+                </div>
+                <div className="font-bold text-sm sm:text-base text-white">সকাল ০৮:০০ টা</div>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-3.5">
+                <div className="flex items-center gap-2 text-rose-300 text-xs font-semibold mb-1">
+                  <Ticket className="w-4 h-4" />
+                  <span>সফর ফি</span>
+                </div>
+                <div className="font-bold text-sm sm:text-base text-amber-300">১,৫০০ ৳ <span className="text-xs text-white/80 font-normal">/ জন</span></div>
+              </div>
+            </div>
+
+            {/* Countdown Clock */}
+            <div className="pt-6">
+              <div className="inline-block bg-slate-900/80 border border-emerald-500/30 rounded-3xl p-5 shadow-2xl backdrop-blur-xl">
+                <div className="text-xs uppercase tracking-wider text-emerald-300 font-semibold mb-3 flex items-center justify-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>সফর শুরু হতে বাকি আর মাত্র</span>
+                </div>
+                <div className="grid grid-cols-4 gap-2 sm:gap-4 text-center">
+                  <div className="bg-white/10 rounded-2xl px-3 py-2 sm:px-5 sm:py-3 min-w-[60px] sm:min-w-[80px]">
+                    <div className="text-2xl sm:text-4xl font-extrabold text-amber-300 font-mono">
+                      {timeLeft.days.toString().padStart(2, "0")}
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5">দিন</div>
+                  </div>
+                  <div className="bg-white/10 rounded-2xl px-3 py-2 sm:px-5 sm:py-3 min-w-[60px] sm:min-w-[80px]">
+                    <div className="text-2xl sm:text-4xl font-extrabold text-white font-mono">
+                      {timeLeft.hours.toString().padStart(2, "0")}
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5">ঘণ্টা</div>
+                  </div>
+                  <div className="bg-white/10 rounded-2xl px-3 py-2 sm:px-5 sm:py-3 min-w-[60px] sm:min-w-[80px]">
+                    <div className="text-2xl sm:text-4xl font-extrabold text-white font-mono">
+                      {timeLeft.minutes.toString().padStart(2, "0")}
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5">মিনিট</div>
+                  </div>
+                  <div className="bg-white/10 rounded-2xl px-3 py-2 sm:px-5 sm:py-3 min-w-[60px] sm:min-w-[80px]">
+                    <div className="text-2xl sm:text-4xl font-extrabold text-emerald-400 font-mono">
+                      {timeLeft.seconds.toString().padStart(2, "0")}
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-slate-300 mt-0.5">সেকেন্ড</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* CTA Buttons */}
+            <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="#booking-section"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-base shadow-lg shadow-emerald-500/25 transition-all transform hover:-translate-y-0.5"
+              >
+                <Bus className="w-5 h-5" />
+                <span>পছন্দের বাসের সিট বুক করুন</span>
+              </a>
+
+              <Link
+                to="/admission-form"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 font-semibold text-base transition-colors"
+              >
+                <span>নতুন ভর্তি ও ফ্রি অফার</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 2. MEGA ADMISSION OFFER BANNER ================= */}
+      <section className="container mx-auto px-4 -mt-10 relative z-20">
+        <div className="max-w-4xl mx-auto rounded-3xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 p-1 shadow-2xl">
+          <div className="bg-slate-950 rounded-[22px] p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="space-y-2 text-center md:text-left">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-wider">
+                <Award className="w-3.5 h-3.5" />
+                <span>নতুন শিক্ষার্থীদের জন্য সুবর্ণ সুযোগ</span>
+              </div>
+              <h3 className="text-xl sm:text-2xl font-black text-white">
+                ভর্তি হলেই ১,৫০০৳ মূল্যের শিক্ষা সফর সম্পূর্ণ ফ্রি!
+              </h3>
+              <p className="text-slate-300 text-sm max-w-xl">
+                আগামী <strong className="text-amber-300">২৮ ডিসেম্বর ২০২৬</strong>-এর মধ্যে ২০২৭ শিক্ষাবর্ষে নূরানী, নাজেরা ও হিফজ শাখায় নতুন ভর্তি সম্পন্ন করে Student ID সংগ্রহ করলেই নন্দন পার্কের শিক্ষা সফর উপভোগ করতে পারবেন কোনো প্রকার ফি ছাড়াই!
+              </p>
+            </div>
+
+            <Link
+              to="/admission-form"
+              className="shrink-0 px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm shadow-md transition-all flex items-center gap-2"
+            >
+              <span>অনলাইনে ভর্তি ফরম পূরণ করুন</span>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 3. PACKAGE & FOOD DETAILS ================= */}
+      <section className="py-20 container mx-auto px-4">
+        <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
+          <Badge variant="outline" className="text-emerald-700 border-emerald-300 bg-emerald-50 px-3 py-1 font-semibold">
+            এক নজরে ট্যুর প্যাকেজ
+          </Badge>
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900">
+            শিক্ষা সফরে যা যা অন্তর্ভুক্ত রয়েছে
+          </h2>
+          <p className="text-slate-600 text-sm sm:text-base">
+            শিক্ষার্থীদের নিরাপদ যাতায়াত, নির্মল আনন্দ ও স্বাস্থ্যকর খাবারের সম্পূর্ণ প্যাকেজ
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto">
+          {/* Card 1: Transportation */}
+          <Card className="rounded-3xl border-slate-200/80 shadow-sm hover:shadow-md transition-all">
+            <CardHeader className="pb-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3">
+                <Bus className="w-6 h-6" />
+              </div>
+              <CardTitle className="text-lg font-bold">নিরাপদ যাতায়াত</CardTitle>
+              <CardDescription>আরামদায়ক রিজার্ভ বাস সার্ভিস</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm text-slate-600 space-y-2">
+              <p>• ছেলে ও মেয়েদের জন্য সম্পূর্ণ আলাদা রিজার্ভ বাস।</p>
+              <p>• মাদরাসা প্রধান ক্যাম্পাস থেকে ঠিক সকাল ০৮:০০ টায় যাত্রা শুরু।</p>
+              <p>• প্রতিটি বাসে দায়িত্বশীল ওস্তাদগণের সার্বক্ষণিক উপস্থিতি।</p>
+            </CardContent>
+          </Card>
+
+          {/* Card 2: Park & Rides */}
+          <Card className="rounded-3xl border-slate-200/80 shadow-sm hover:shadow-md transition-all">
+            <CardHeader className="pb-3">
+              <div className="w-12 h-12 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center mb-3">
+                <Compass className="w-6 h-6" />
+              </div>
+              <CardTitle className="text-lg font-bold">১২টি আকর্ষণীয় রাইড</CardTitle>
+              <CardDescription>নন্দন পার্ক প্রবেশ ও আনলিমিটেড আনন্দ</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm text-slate-600 space-y-2">
+              <p>• নন্দন পার্কের মূল প্রবেশ টিকিট অন্তর্ভুক্ত।</p>
+              <p>• ড্রাই পার্কের রোমাঞ্চকর ১২টি রাইড ফ্রি।</p>
+              <p>• মনোরম প্রাকৃতিক পরিবেশে সহপাঠীদের সাথে মুক্ত আনন্দ।</p>
+            </CardContent>
+          </Card>
+
+          {/* Card 3: Royal Lunch Menu */}
+          <Card className="rounded-3xl border-slate-200/80 shadow-sm hover:shadow-md transition-all border-amber-200 bg-amber-50/30">
+            <CardHeader className="pb-3">
+              <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mb-3">
+                <Utensils className="w-6 h-6" />
+              </div>
+              <CardTitle className="text-lg font-bold text-slate-900">দুপুরের বিশেষ মেনু</CardTitle>
+              <CardDescription>স্বাস্থ্যসম্মত ও পুষ্টিকর খাবার</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm text-slate-700 space-y-1.5">
+              <p className="font-semibold text-amber-900">• সুগন্ধি প্লেইন পোলাও (১:৬)</p>
+              <p className="font-semibold text-amber-900">• স্পেশাল চিকেন রেজালা (১:৪)</p>
+              <p>• ১টি সিদ্ধ ডিম ও তাজা সালাদ</p>
+              <p>• বিশুদ্ধ মিনারেল ওয়াটার (৫০০ মিলি)</p>
+              <p>• রিফ্রেশিং কোমল পানীয় (২৫০ মিলি)</p>
+            </CardContent>
+          </Card>
+
+          {/* Card 4: Tour Jersey */}
+          <Card className="rounded-3xl border-slate-200/80 shadow-sm hover:shadow-md transition-all">
+            <CardHeader className="pb-3">
+              <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center mb-3">
+                <Shirt className="w-6 h-6" />
+              </div>
+              <CardTitle className="text-lg font-bold">স্মারক ট্রাভেল জার্সি</CardTitle>
+              <CardDescription>প্রত্যেকের মাপ অনুযায়ী ১টি জার্সি</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm text-slate-600 space-y-2">
+              <p>• উন্নত মানের প্রিমিয়াম ফেব্রিক জার্সি।</p>
+              <p>• মাদরাসা লোগো ও শিক্ষা সফরের নান্দনিক ডিজাইন।</p>
+              <p>• সাইজ অপশন: S (৩৬), M (৩৮), L (৪০), XL (৪২), XXL (৪৪)।</p>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* ================= 4. INTERACTIVE BUS SEAT BOOKING SECTION ================= */}
+      <section id="booking-section" className="py-20 bg-slate-100/80 border-t border-slate-200/80">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
+            <Badge variant="outline" className="text-emerald-700 border-emerald-300 bg-emerald-50 px-3 py-1 font-semibold">
+              অনলাইন আসন নির্বাচন ও বুকিং
+            </Badge>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900">
+              আপনার পছন্দের বাসের সিট বেছে নিন
+            </h2>
+            <p className="text-slate-600 text-sm sm:text-base">
+              প্রথমে শাখা ও বাস নির্বাচন করুন, সিট ম্যাপ থেকে সিটে ট্যাপ করুন, এবং Student ID দিয়ে সাবমিট করলেই হাতে পাবেন ডিজিটাল ট্রাভেল টিকিট!
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left Column: Interactive Seat Map (7 cols) */}
+            <div className="lg:col-span-7 space-y-6">
+              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="bg-slate-50 border-b border-slate-100 p-5">
+                  {/* Step 1: Branch Toggle (Boys / Girls) */}
+                  <div className="space-y-3">
+                    <Label className="text-xs uppercase tracking-wider font-bold text-slate-500">
+                      ধাপ ১: শাখা নির্বাচন করুন (ছেলেদের ও মেয়েদের জন্য সম্পূর্ণ আলাদা বাস)
+                    </Label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBranch("boys")}
+                        className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl font-bold text-sm transition-all border ${
+                          selectedBranch === "boys"
+                            ? "bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span className="text-lg">👦</span>
+                        <span>ছাত্র শাখা (Boys Bus)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBranch("girls")}
+                        className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl font-bold text-sm transition-all border ${
+                          selectedBranch === "girls"
+                            ? "bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-500/20"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span className="text-lg">👧</span>
+                        <span>ছাত্রী শাখা (Girls Bus)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Step 2: Bus Selector if multiple buses exist */}
+                  {branchBuses.length > 1 && (
+                    <div className="pt-3 space-y-2 border-t border-slate-200/60 mt-3">
+                      <Label className="text-xs uppercase tracking-wider font-bold text-slate-500">
+                        বাস নির্বাচন করুন:
+                      </Label>
+                      <div className="flex flex-wrap gap-2">
+                        {branchBuses.map((bus) => (
+                          <button
+                            key={bus.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedBusId(bus.id);
+                              setSelectedSeat("");
+                            }}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
+                              selectedBusId === bus.id
+                                ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                            }`}
+                          >
+                            🚌 {bus.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Seat Map Legend */}
+                  <div className="pt-4 flex flex-wrap items-center justify-between gap-3 text-xs border-t border-slate-100">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-4 h-4 rounded-md bg-emerald-100 border border-emerald-400" />
+                      <span className="text-slate-600">খালি (Available)</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-4 h-4 rounded-md bg-blue-600 border border-blue-600" />
+                      <span className="text-slate-900 font-semibold">আপনার নির্বাচন</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-4 h-4 rounded-md bg-slate-300 border border-slate-400" />
+                      <span className="text-slate-400">বুকড (Booked)</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-4 h-4 rounded-md bg-amber-100 border border-amber-400" />
+                      <span className="text-amber-800">ওস্তাদদের সিট</span>
+                    </div>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="p-6">
+                  {/* Bus Seat Visualization */}
+                  <div className="max-w-md mx-auto bg-slate-50 border-2 border-slate-200 rounded-3xl p-5 shadow-inner">
+                    {/* Bus Front / Driver Cabin */}
+                    <div className="flex items-center justify-between border-b-2 border-dashed border-slate-300 pb-4 mb-5 text-xs font-bold text-slate-500">
+                      <div className="flex items-center gap-2 bg-slate-200/80 px-3 py-1.5 rounded-xl">
+                        <span className="text-base">🚪</span>
+                        <span>প্রবেশদ্বার</span>
+                      </div>
+                      <div className="text-slate-400 uppercase tracking-widest text-[10px]">
+                        {currentBus?.name || "ট্যুর বাস"}
+                      </div>
+                      <div className="flex items-center gap-2 bg-slate-200/80 px-3 py-1.5 rounded-xl">
+                        <span className="text-base">💺</span>
+                        <span>ড্রাইভার</span>
+                      </div>
+                    </div>
+
+                    {/* 2x2 Seat Layout Grid */}
+                    <div className="space-y-2.5">
+                      {["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"].map((row) => {
+                        const rowSeats = seats.filter((s) => s.row === row);
+                        const s1 = rowSeats.find((s) => s.seatNumber === `${row}1`);
+                        const s2 = rowSeats.find((s) => s.seatNumber === `${row}2`);
+                        const s3 = rowSeats.find((s) => s.seatNumber === `${row}3`);
+                        const s4 = rowSeats.find((s) => s.seatNumber === `${row}4`);
+
+                        const renderSeatBtn = (seat?: TourSeat) => {
+                          if (!seat) return <div className="w-10 h-10" />;
+
+                          const isSelected = selectedSeat === seat.seatNumber;
+                          const isBooked = seat.isBooked;
+                          const isReserved = seat.isReservedForStaff;
+
+                          let btnClasses = "w-10 h-10 sm:w-11 sm:h-11 rounded-xl font-bold text-xs flex flex-col items-center justify-center transition-all ";
+
+                          if (isSelected) {
+                            btnClasses += "bg-blue-600 text-white shadow-md shadow-blue-500/30 scale-105 border-2 border-blue-700";
+                          } else if (isBooked) {
+                            btnClasses += "bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed";
+                          } else if (isReserved) {
+                            btnClasses += "bg-amber-100 text-amber-800 border border-amber-300 cursor-not-allowed";
+                          } else {
+                            btnClasses += "bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 hover:scale-105 active:scale-95 cursor-pointer shadow-xs";
+                          }
+
+                          return (
+                            <button
+                              type="button"
+                              key={seat.seatNumber}
+                              disabled={isBooked || isReserved}
+                              onClick={() => setSelectedSeat(seat.seatNumber)}
+                              className={btnClasses}
+                              title={
+                                isBooked
+                                  ? `সিট ${seat.seatNumber} ইতিমধ্যে বুকড (${seat.bookedByStudentName || "শিক্ষার্থী"})`
+                                  : isReserved
+                                  ? `সিট ${seat.seatNumber} ওস্তাদ / শিক্ষকমণ্ডলীর জন্য সংরক্ষিত`
+                                  : `সিট ${seat.seatNumber} বেছে নিন`
+                              }
+                            >
+                              <span>{seat.seatNumber}</span>
+                              <span className="text-[9px] opacity-75 font-normal">
+                                {isBooked ? "বুকড" : isReserved ? "ওস্তাদ" : "খালি"}
+                              </span>
+                            </button>
+                          );
+                        };
+
+                        return (
+                          <div key={row} className="flex items-center justify-between">
+                            {/* Left Side: Window & Aisle */}
+                            <div className="flex items-center gap-2">
+                              {renderSeatBtn(s1)}
+                              {renderSeatBtn(s2)}
+                            </div>
+
+                            {/* Middle Aisle */}
+                            <div className="text-[10px] font-mono text-slate-300 px-1 select-none">
+                              {row}
+                            </div>
+
+                            {/* Right Side: Aisle & Window */}
+                            <div className="flex items-center gap-2">
+                              {renderSeatBtn(s3)}
+                              {renderSeatBtn(s4)}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Back of the Bus */}
+                    <div className="mt-5 pt-3 border-t-2 border-slate-200 text-center text-xs text-slate-400 font-medium">
+                      বাসের পেছনের অংশ
+                    </div>
+                  </div>
+
+                  {/* Seat Selected Summary Banner */}
+                  <div className="mt-4 p-4 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold">
+                        {selectedSeat || "?"}
+                      </div>
+                      <div>
+                        <div className="text-xs text-blue-700 font-semibold">নির্বাচিত সিট নম্বর</div>
+                        <div className="text-sm font-bold text-slate-900">
+                          {selectedSeat ? `সিট ${selectedSeat} (${currentBus?.name})` : "বাসের সিট বেছে নিন"}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-xs text-slate-500 text-right">
+                      অবশিষ্ট খালি সিট: <strong className="text-emerald-600 font-bold">{availableSeatCount} টি</strong>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Right Column: Registration Form (5 cols) */}
+            <div className="lg:col-span-5">
+              <Card className="rounded-3xl border-slate-200 shadow-md bg-white overflow-hidden sticky top-24">
+                <CardHeader className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-6">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/20 text-xs font-semibold backdrop-blur-md mb-2">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>ধাপ ২: শিক্ষার্থীর তথ্য ও সিট বুকিং</span>
+                  </div>
+                  <CardTitle className="text-xl font-bold">বুকিং ফরম</CardTitle>
+                  <CardDescription className="text-emerald-100 text-xs">
+                    সঠিক তথ্য পূরণ করে সিট নিশ্চিত করুন ও টিকিট ডাউনলোড করুন
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="p-6">
+                  <form onSubmit={handleBookingSubmit} className="space-y-4">
+                    {/* MANDATORY STUDENT ID */}
+                    <div className="space-y-1.5 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="studentId" className="text-xs font-bold text-slate-800 flex items-center gap-1">
+                          <span>শিক্ষার্থী আইডি (Student ID) *</span>
+                          <span className="text-rose-500 font-black">*</span>
+                        </Label>
+                        <Badge variant="outline" className="text-[10px] bg-amber-200/60 text-amber-900 border-amber-300">
+                          বাধ্যতামূলক
+                        </Badge>
+                      </div>
+                      <Input
+                        id="studentId"
+                        required
+                        placeholder="e.g. 2026-N042 বা অফিস আইডি"
+                        value={studentId}
+                        onChange={(e) => setStudentId(e.target.value)}
+                        className="bg-white border-amber-300 font-mono font-semibold"
+                      />
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        ⚠️ শিক্ষা সফরে অংশগ্রহণের জন্য মাদরাসার <strong>Student ID</strong> বাধ্যতামূলক। নতুন শিক্ষার্থী হলে প্রথমে ২০২৭ শিক্ষাবর্ষে ভর্তি হয়ে আইডি সংগ্রহ করতে হবে।
+                      </p>
+                      <div className="pt-1">
+                        <Link
+                          to="/admission-form"
+                          className="text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>ভর্তি হননি? এখানে ক্লিক করে অনলাইনে ভর্তি হোন</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </div>
+                    </div>
+
+                    {/* Student Name */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="studentName" className="text-xs font-semibold text-slate-700">
+                        শিক্ষার্থীর নাম (বাংলায়) *
+                      </Label>
+                      <Input
+                        id="studentName"
+                        required
+                        placeholder="e.g. মোঃ আব্দুল্লাহ"
+                        value={studentNameBn}
+                        onChange={(e) => setStudentNameBn(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Class / Grade */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="classGrade" className="text-xs font-semibold text-slate-700">
+                        শ্রেণি / জামাত *
+                      </Label>
+                      <Input
+                        id="classGrade"
+                        required
+                        placeholder="e.g. হিফজুল কুরআন বিভাগ / ৩য় শ্রেণি"
+                        value={classGrade}
+                        onChange={(e) => setClassGrade(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Guardian Mobile Number */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="guardianPhone" className="text-xs font-semibold text-slate-700">
+                        অভিভাবকের মোবাইল নম্বর *
+                      </Label>
+                      <Input
+                        id="guardianPhone"
+                        required
+                        type="tel"
+                        placeholder="01XXXXXXXXX"
+                        value={guardianPhone}
+                        onChange={(e) => setGuardianPhone(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Jersey Size Dropdown */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-slate-700">
+                        জার্সির মাপ (Jersey Size) *
+                      </Label>
+                      <div className="grid grid-cols-5 gap-1.5 text-center">
+                        {(["S", "M", "L", "XL", "XXL"] as JerseySize[]).map((size) => (
+                          <button
+                            type="button"
+                            key={size}
+                            onClick={() => setJerseySize(size)}
+                            className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                              jerseySize === size
+                                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                            }`}
+                          >
+                            <div>{size}</div>
+                            <div className="text-[9px] font-normal opacity-80">
+                              {size === "S" ? "৩৬\"" : size === "M" ? "৩৮\"" : size === "L" ? "৪০\"" : size === "XL" ? "৪২\"" : "৪৪\""}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Payment Mode Selection */}
+                    <div className="space-y-1.5 pt-1">
+                      <Label className="text-xs font-semibold text-slate-700">
+                        পেমেন্ট পদ্ধতি নির্বাচন করুন
+                      </Label>
+                      <div className="space-y-2">
+                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            checked={paymentMethod === "cash_office"}
+                            onChange={() => setPaymentMethod("cash_office")}
+                            className="text-emerald-600"
+                          />
+                          <div>
+                            <span className="font-bold text-slate-800">মাদরাসা অফিসে নগদ প্রদান করব</span>
+                            <span className="block text-[11px] text-slate-500">বুকিং নিশ্চিত করতে অফিসে ১,৫০০৳ জমা দিন</span>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            checked={paymentMethod === "free_offer"}
+                            onChange={() => setPaymentMethod("free_offer")}
+                            className="text-emerald-600"
+                          />
+                          <div>
+                            <span className="font-bold text-amber-700">২০২৭ সেশনে নতুন ভর্তি (সফর সম্পূর্ণ ফ্রি)</span>
+                            <span className="block text-[11px] text-slate-500">ভর্তি ফি পরিশোধিত থাকলে সফর ফি প্রযোজ্য নয়</span>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            checked={paymentMethod === "bkash"}
+                            onChange={() => setPaymentMethod("bkash")}
+                            className="text-emerald-600"
+                          />
+                          <div>
+                            <span className="font-bold text-slate-800">বিকাশ / নগদ নম্বরে ফি পাঠিয়েছি</span>
+                            <span className="block text-[11px] text-slate-500">অফিশিয়াল বিকাশ: 01820811511</span>
+                          </div>
+                        </label>
+                      </div>
+
+                      {paymentMethod === "bkash" && (
+                        <div className="pt-2">
+                          <Input
+                            placeholder="বিকাশ / নগদ Transaction ID (TrxID)"
+                            value={transactionId}
+                            onChange={(e) => setTransactionId(e.target.value)}
+                            className="text-xs"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Selected Seat Notification in Form */}
+                    {!selectedSeat && (
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                        <span>বাম পাশের বাস ম্যাপ থেকে একটি খালি সিট সিলেক্ট করুন।</span>
+                      </div>
+                    )}
+
+                    {/* Submit Button */}
+                    <Button
+                      type="submit"
+                      disabled={submitting || !selectedSeat || !studentId.trim()}
+                      className="w-full py-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-base shadow-lg shadow-emerald-600/25 transition-all mt-4"
+                    >
+                      {submitting ? (
+                        <span>বুকিং প্রসেস হচ্ছে...</span>
+                      ) : (
+                        <div className="flex items-center justify-center gap-2">
+                          <Ticket className="w-5 h-5" />
+                          <span>সিট নিশ্চিত করুন ও টিকিট নিন</span>
+                        </div>
+                      )}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 5. SAFETY & CONTACT GUIDELINE ================= */}
+      <section className="py-16 bg-white border-t border-slate-200/80">
+        <div className="container mx-auto px-4 max-w-4xl text-center space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">
+            <ShieldCheck className="w-4 h-4" />
+            <span>অভিভাবকদের জন্য নিরাপত্তা ও জরুরি তথ্য</span>
+          </div>
+
+          <h3 className="text-2xl sm:text-3xl font-bold text-slate-900">
+            শিক্ষা সফরের সার্বক্ষণিক দায়িত্ব ও হেল্পলাইন
+          </h3>
+
+          <p className="text-slate-600 text-sm max-w-2xl mx-auto leading-relaxed">
+            মাদরাসার অভিজ্ঞ ওস্তাদ ও শিক্ষিকাগণ বাসে এবং পার্কে প্রতিটি শিক্ষার্থীর সার্বক্ষণিক নিরাপত্তা ও দেখাশোনা নিশ্চিত করবেন। যেকোনো প্রয়োজনে নিচের নম্বরগুলোতে সরাসরি যোগাযোগ করতে পারেন:
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
+            <a
+              href="tel:01820811511"
+              className="p-4 rounded-2xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition-all flex items-center justify-center gap-3 font-bold text-slate-800"
+            >
+              <Phone className="w-4 h-4 text-emerald-600" />
+              <span>01820-811511</span>
+            </a>
+
+            <a
+              href="tel:01581818368"
+              className="p-4 rounded-2xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition-all flex items-center justify-center gap-3 font-bold text-slate-800"
+            >
+              <Phone className="w-4 h-4 text-emerald-600" />
+              <span>01581-818368</span>
+            </a>
+
+            <a
+              href="tel:01312200043"
+              className="p-4 rounded-2xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition-all flex items-center justify-center gap-3 font-bold text-slate-800"
+            >
+              <Phone className="w-4 h-4 text-emerald-600" />
+              <span>01312-200043</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= DIGITAL TICKET / BOARDING PASS MODAL ================= */}
+      <Dialog open={ticketModalOpen} onOpenChange={setTicketModalOpen}>
+        <DialogContent className="max-w-xl p-0 overflow-hidden rounded-3xl bg-slate-900 border-emerald-500/30 text-white">
+          <div ref={ticketRef} className="p-6 sm:p-8 space-y-6 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950">
+            {/* Ticket Header */}
+            <div className="flex items-start justify-between border-b border-white/10 pb-4">
+              <div>
+                <div className="text-[11px] font-bold text-emerald-400 uppercase tracking-widest">
+                  অফিসিয়াল বোর্ডিং পাস ও টিকিট
+                </div>
+                <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-0.5">
+                  বার্ষিক শিক্ষা সফর – ২০২৬
+                </h3>
+                <p className="text-xs text-slate-300">আননূর তাহফিজুল কুরআন মাদ্রাসা</p>
+              </div>
+
+              <div className="text-right">
+                <div className="text-[10px] text-slate-400 uppercase">টিকেট নং</div>
+                <div className="text-sm sm:text-base font-mono font-black text-amber-300">
+                  {generatedTicket?.ticketNumber}
+                </div>
+              </div>
+            </div>
+
+            {/* Ticket Center: Passenger & Seat Card */}
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-5 border border-white/15 grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <span className="text-slate-400 block text-[10px]">শিক্ষার্থীর নাম</span>
+                <span className="font-bold text-white text-sm">{generatedTicket?.studentNameBn}</span>
+              </div>
+
+              <div>
+                <span className="text-slate-400 block text-[10px]">শিক্ষার্থী আইডি (ID)</span>
+                <span className="font-bold font-mono text-amber-300 text-sm">{generatedTicket?.studentId}</span>
+              </div>
+
+              <div>
+                <span className="text-slate-400 block text-[10px]">শ্রেণি / জামাত</span>
+                <span className="font-bold text-white text-sm">{generatedTicket?.classGrade}</span>
+              </div>
+
+              <div>
+                <span className="text-slate-400 block text-[10px]">নির্ধারিত বাস</span>
+                <span className="font-bold text-emerald-300 text-xs sm:text-sm">{generatedTicket?.busName}</span>
+              </div>
+
+              <div>
+                <span className="text-slate-400 block text-[10px]">বরাদ্দকৃত সিট নম্বর</span>
+                <span className="inline-block bg-blue-600 text-white font-mono font-black text-base px-2.5 py-0.5 rounded-lg mt-0.5">
+                  {generatedTicket?.seatNumber}
+                </span>
+              </div>
+
+              <div>
+                <span className="text-slate-400 block text-[10px]">জার্সির সাইজ</span>
+                <span className="font-bold text-amber-300 text-sm">{generatedTicket?.jerseySize}</span>
+              </div>
+            </div>
+
+            {/* Travel Guidelines */}
+            <div className="bg-emerald-950/40 border border-emerald-500/20 rounded-2xl p-4 text-xs space-y-1.5 text-slate-300">
+              <div className="flex items-center gap-2 text-emerald-300 font-bold">
+                <Clock className="w-3.5 h-3.5" />
+                <span>বাস ছাড়ার সময়: সকাল ০৮:০০ টা (২৮ ডিসেম্বর ২০২৬)</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-300">
+                <MapPin className="w-3.5 h-3.5 text-amber-300" />
+                <span>উপস্থিতির স্থান: আননূর তাহফিজুল কুরআন মাদ্রাসা প্রধান ক্যাম্পাস ভবন</span>
+              </div>
+              <p className="text-[11px] text-slate-400 pt-1">
+                * বাসে ওঠার সময় এই ডিজিটাল টিকিটটি মোবাইলে প্রদর্শন করতে হবে অথবা প্রিন্ট কপি সাথে রাখতে হবে।
+              </p>
+            </div>
+
+            {/* Actions: Save to phone / Share */}
+            <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+              <Button
+                onClick={handlePrintTicket}
+                className="w-full sm:flex-1 py-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-sm gap-2"
+              >
+                <Download className="w-4 h-4" />
+                <span>Save to Phone (টিকিট সেভ করুন)</span>
+              </Button>
+
+              <Button
+                onClick={handleShareTicket}
+                variant="outline"
+                className="w-full sm:flex-1 py-5 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-sm gap-2"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Share Ticket (শেয়ার করুন)</span>
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
