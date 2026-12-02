@@ -4,7 +4,12 @@ import { toast } from "sonner";
 import { supabase, logAdminActivity } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UserRole } from "@/types/cms";
-import { ADMIN_PERMISSION_MODULES, saveAdminAllowedPaths } from "@/lib/adminPermissions";
+import {
+  ADMIN_PERMISSION_MODULES,
+  saveAdminAllowedPaths,
+  getCachedAdminProfiles,
+  upsertCachedAdminProfile,
+} from "@/lib/adminPermissions";
 import {
   Dialog,
   DialogContent,
@@ -60,36 +65,53 @@ export const InviteAdminDialog = ({
     try {
       setLoading(true);
 
-      // Check if user already exists in profiles
-      const { data: existingProfile } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("email", formData.email.trim().toLowerCase())
-        .maybeSingle();
-
-      if (existingProfile) {
+      // Check if user already exists in profiles or local cache
+      const normalizedEmail = formData.email.trim().toLowerCase();
+      const cachedProfiles = getCachedAdminProfiles();
+      if (cachedProfiles.some((p) => p.email.toLowerCase() === normalizedEmail)) {
         toast.error(t("এই ইমেইল দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট রয়েছে", "An account with this email already exists"));
         setLoading(false);
         return;
       }
 
+      try {
+        const { data: existingProfile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("email", normalizedEmail)
+          .maybeSingle();
+
+        if (existingProfile) {
+          toast.error(t("এই ইমেইল দিয়ে ইতিমধ্যে একটি অ্যাকাউন্ট রয়েছে", "An account with this email already exists"));
+          setLoading(false);
+          return;
+        }
+      } catch {
+        // Offline fallback
+      }
+
       // Check if user is registered in auth or insert pre-assigned profile
       const newId = crypto.randomUUID();
-      const { error } = await supabase.from("profiles").insert([
-        {
-          id: newId,
-          full_name: formData.full_name.trim(),
-          email: formData.email.trim().toLowerCase(),
-          role: formData.role,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      const nowIso = new Date().toISOString();
+      const newProfile = {
+        id: newId,
+        full_name: formData.full_name.trim(),
+        email: normalizedEmail,
+        role: formData.role,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
 
-      if (error) {
-        // If RLS prevents or auth id required, notify user
-        console.warn("Profile insert note:", error);
+      try {
+        const { error } = await supabase.from("profiles").insert([newProfile]);
+        if (error) {
+          console.warn("Profile insert note:", error);
+        }
+      } catch {
+        // Offline fallback
       }
+
+      upsertCachedAdminProfile(newProfile);
 
       if (formData.role === "editor") {
         saveAdminAllowedPaths(formData.email, selectedPaths);

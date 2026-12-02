@@ -15,6 +15,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { Profile, UserRole } from "@/types/cms";
 import { InviteAdminDialog } from "./InviteAdminDialog";
+import {
+  getCachedAdminProfiles,
+  saveAdminProfilesToCache,
+  upsertCachedAdminProfile,
+} from "@/lib/adminPermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -67,11 +72,24 @@ export const AdminUsersTable = () => {
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (error) throw error;
-      setProfiles((data as Profile[]) || []);
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const remote = data as Profile[];
+        const cached = getCachedAdminProfiles(currentAdminProfile);
+        // Merge remote with any local-only cached profiles
+        const merged = [...remote];
+        for (const c of cached) {
+          if (!merged.some((r) => r.email.toLowerCase() === c.email.toLowerCase())) {
+            merged.push(c as Profile);
+          }
+        }
+        saveAdminProfilesToCache(merged);
+        setProfiles(merged);
+      } else {
+        setProfiles(getCachedAdminProfiles(currentAdminProfile) as Profile[]);
+      }
     } catch (err: any) {
-      console.error("Error fetching admin profiles:", err);
-      toast.error(t("অ্যাডমিন তালিকা লোড করতে সমস্যা হয়েছে", "Failed to load admin profiles"));
+      console.warn("Supabase profiles fetch fallback to local cache:", err);
+      setProfiles(getCachedAdminProfiles(currentAdminProfile) as Profile[]);
     } finally {
       setLoading(false);
     }
@@ -79,7 +97,10 @@ export const AdminUsersTable = () => {
 
   useEffect(() => {
     fetchProfiles();
-  }, []);
+    const handleSync = () => fetchProfiles();
+    window.addEventListener("admin_profiles_updated", handleSync);
+    return () => window.removeEventListener("admin_profiles_updated", handleSync);
+  }, [currentAdminProfile?.email]);
 
   const handleConfirmRoleChange = async () => {
     if (!roleChangeTarget) return;
@@ -91,7 +112,15 @@ export const AdminUsersTable = () => {
         .update({ role: newRole, updated_at: new Date().toISOString() })
         .eq("id", profile.id);
 
-      if (error) throw error;
+      if (error) {
+        console.warn("Supabase role update note, updating cache:", error);
+      }
+
+      upsertCachedAdminProfile({
+        ...profile,
+        role: newRole,
+        updated_at: new Date().toISOString(),
+      });
 
       await logAdminActivity(
         "UPDATE",

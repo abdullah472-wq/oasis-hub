@@ -166,3 +166,82 @@ export function saveAdminAllowedPaths(email: string, paths: string[]): void {
   localStorage.setItem(PERMISSIONS_STORAGE_KEY, JSON.stringify(map));
   window.dispatchEvent(new CustomEvent("admin_permissions_updated"));
 }
+
+// ================= OFFLINE-SAFE ADMIN PROFILES CACHE =================
+const ADMIN_PROFILES_CACHE_KEY = "annoor_admin_profiles_cache_v1";
+
+export interface CachedAdminProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  role: "super_admin" | "editor";
+  avatar_url?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export function getCachedAdminProfiles(currentProfile?: CachedAdminProfile | null): CachedAdminProfile[] {
+  let list: CachedAdminProfile[] = [];
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(ADMIN_PROFILES_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch {
+      list = [];
+    }
+  }
+
+  // Ensure current logged-in admin is always present
+  if (currentProfile && currentProfile.email) {
+    const exists = list.some(
+      (p) => p.email.toLowerCase() === currentProfile.email.toLowerCase()
+    );
+    if (!exists) {
+      list = [currentProfile, ...list];
+      saveAdminProfilesToCache(list);
+    }
+  }
+
+  // Fallback default master admin if still empty
+  if (list.length === 0) {
+    list = [
+      {
+        id: "master-admin-01",
+        full_name: "সুপার অ্যাডমিন (মাদরাসা প্রধান)",
+        email: "abdullahalmamon472@gmail.com",
+        role: "super_admin",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+    ];
+    saveAdminProfilesToCache(list);
+  }
+
+  return list;
+}
+
+export function saveAdminProfilesToCache(profiles: CachedAdminProfile[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(ADMIN_PROFILES_CACHE_KEY, JSON.stringify(profiles));
+  } catch (err) {
+    console.warn("Failed to cache admin profiles:", err);
+  }
+}
+
+export function upsertCachedAdminProfile(profile: CachedAdminProfile): CachedAdminProfile[] {
+  const current = getCachedAdminProfiles();
+  const idx = current.findIndex(
+    (p) => p.email.toLowerCase() === profile.email.toLowerCase() || p.id === profile.id
+  );
+  const updated =
+    idx >= 0
+      ? current.map((p, i) => (i === idx ? { ...p, ...profile } : p))
+      : [profile, ...current];
+  saveAdminProfilesToCache(updated);
+  window.dispatchEvent(new CustomEvent("admin_profiles_updated"));
+  return updated;
+}

@@ -9,6 +9,8 @@ import {
   ADMIN_PERMISSION_MODULES,
   getAdminAllowedPaths,
   saveAdminAllowedPaths,
+  getCachedAdminProfiles,
+  saveAdminProfilesToCache,
 } from "@/lib/adminPermissions";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,17 +40,35 @@ export const AdminPermissionsManager = () => {
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (!error && data) {
-        const list = data as Profile[];
-        setProfiles(list);
-        if (list.length > 0 && !selectedEmail) {
-          const firstEditor = list.find((p) => p.role !== "super_admin") || list[0];
-          setSelectedEmail(firstEditor.email);
-          setAllowedPaths(getAdminAllowedPaths(firstEditor.email, firstEditor.role));
+      let list: Profile[] = [];
+      if (!error && Array.isArray(data) && data.length > 0) {
+        list = data as Profile[];
+        const cached = getCachedAdminProfiles(currentProfile);
+        for (const c of cached) {
+          if (!list.some((r) => r.email.toLowerCase() === c.email.toLowerCase())) {
+            list.push(c as Profile);
+          }
         }
+        saveAdminProfilesToCache(list);
+      } else {
+        list = getCachedAdminProfiles(currentProfile) as Profile[];
+      }
+
+      setProfiles(list);
+      if (list.length > 0 && !selectedEmail) {
+        const firstEditor = list.find((p) => p.role !== "super_admin") || list[0];
+        setSelectedEmail(firstEditor.email);
+        setAllowedPaths(getAdminAllowedPaths(firstEditor.email, firstEditor.role));
       }
     } catch (err) {
-      console.warn("Could not load profiles:", err);
+      console.warn("Could not load profiles, using cache:", err);
+      const list = getCachedAdminProfiles(currentProfile) as Profile[];
+      setProfiles(list);
+      if (list.length > 0 && !selectedEmail) {
+        const firstEditor = list.find((p) => p.role !== "super_admin") || list[0];
+        setSelectedEmail(firstEditor.email);
+        setAllowedPaths(getAdminAllowedPaths(firstEditor.email, firstEditor.role));
+      }
     } finally {
       setLoading(false);
     }
@@ -56,7 +76,10 @@ export const AdminPermissionsManager = () => {
 
   useEffect(() => {
     loadProfiles();
-  }, []);
+    const handleSync = () => loadProfiles();
+    window.addEventListener("admin_profiles_updated", handleSync);
+    return () => window.removeEventListener("admin_profiles_updated", handleSync);
+  }, [currentProfile?.email]);
 
   const selectedProfile = profiles.find((p) => p.email === selectedEmail);
 
