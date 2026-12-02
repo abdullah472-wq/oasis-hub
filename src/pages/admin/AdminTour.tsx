@@ -276,6 +276,318 @@ export default function AdminTour() {
     setTimeout(() => setCopiedJersey(false), 2500);
   };
 
+  const handlePrintRollCallSheet = () => {
+    const listToPrint = filteredRegistrations;
+    if (listToPrint.length === 0) {
+      toast.error("প্রিন্ট করার মতো কোনো নিবন্ধন পাওয়া যায়নি।");
+      return;
+    }
+
+    const existingIframe = document.getElementById("rollcall-print-iframe");
+    if (existingIframe) {
+      existingIframe.remove();
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "rollcall-print-iframe";
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document || iframe.contentDocument;
+    if (!doc) {
+      window.print();
+      return;
+    }
+
+    // Group registrations by bus
+    const busGroups = buses
+      .map((bus) => ({
+        bus,
+        passengers: listToPrint
+          .filter((r) => r.busId === bus.id)
+          .sort((a, b) => a.seatNumber.localeCompare(b.seatNumber, undefined, { numeric: true })),
+      }))
+      .filter((g) => g.passengers.length > 0);
+
+    const sectionsHtml = busGroups
+      .map(
+        ({ bus, passengers }, groupIdx) => `
+      <div class="bus-section ${groupIdx > 0 ? "page-break" : ""}">
+        <div class="bus-header">
+          <div>
+            <h2>🚌 ${bus.name}</h2>
+            <p class="bus-meta">
+              মোট যাত্রী: <strong>${passengers.length} জন</strong>
+              ${bus.busNumberPlate ? ` | গাড়ি নং: <strong>${bus.busNumberPlate}</strong>` : ""}
+              ${bus.driverName ? ` | ড্রাইভার: <strong>${bus.driverName}</strong> (${bus.driverPhone || ""})` : ""}
+            </p>
+          </div>
+          <div class="branch-badge ${bus.branch === "boys" ? "boys" : "girls"}">
+            ${bus.branch === "boys" ? "ছাত্র শাখা (Boys)" : "ছাত্রী শাখা (Girls)"}
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 34px; text-align:center;">ক্রম</th>
+              <th style="width: 48px; text-align:center;">সিট</th>
+              <th style="width: 82px;">আইডি নং</th>
+              <th>যাত্রীর নাম</th>
+              <th style="width: 115px;">শ্রেণি / ধরন</th>
+              ${bus.branch === "boys" ? '<th style="width: 56px; text-align:center;">টি-শার্ট</th>' : ""}
+              <th style="width: 98px;">মোবাইল নম্বর</th>
+              <th style="width: 72px; text-align:center;">পেমেন্ট</th>
+              <th style="width: 52px; text-align:center;">যাওয়া</th>
+              <th style="width: 52px; text-align:center;">আসা</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${passengers
+              .map(
+                (p, idx) => `
+              <tr>
+                <td style="text-align:center;">${idx + 1}</td>
+                <td style="text-align:center; font-weight:700; color:#1d4ed8;">${p.seatNumber}</td>
+                <td style="font-family:monospace; font-weight:700;">${p.studentId}</td>
+                <td>
+                  <strong>${p.studentNameBn}</strong>
+                  ${p.isGuest ? '<span class="guest-tag">Guest</span>' : ""}
+                </td>
+                <td>${p.classGrade}</td>
+                ${
+                  bus.branch === "boys"
+                    ? `<td style="text-align:center; font-weight:700;">${p.jerseySize && p.jerseySize !== "N/A" ? p.jerseySize : "—"}</td>`
+                    : ""
+                }
+                <td style="font-family:monospace;">${p.guardianPhone}</td>
+                <td style="text-align:center;">
+                  <span class="status ${p.paymentStatus}">
+                    ${p.paymentStatus === "paid" ? "পরিশোধিত" : p.paymentStatus === "free_admission" ? "ফ্রি অফার" : "বাকি"}
+                  </span>
+                </td>
+                <td style="text-align:center;"><span class="checkbox"></span></td>
+                <td style="text-align:center;"><span class="checkbox"></span></td>
+              </tr>
+            `
+              )
+              .join("")}
+          </tbody>
+        </table>
+
+        <div class="signature-row">
+          <div>তারিখ: ${new Date().toLocaleDateString("bn-BD")}</div>
+          <div class="sig-line">বাস ইনচার্জ / দায়িত্বশীল ওস্তাদের স্বাক্ষর</div>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+
+    doc.open();
+    doc.write(`
+      <!DOCTYPE html>
+      <html lang="bn">
+        <head>
+          <meta charset="utf-8" />
+          <title>হাজিরা শিট - ${tourSettings.tourTitle}</title>
+          <link rel="preconnect" href="https://fonts.googleapis.com">
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+          <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+          <style>
+            @page {
+              size: A4 portrait;
+              margin: 12mm 10mm;
+            }
+            * {
+              box-sizing: border-box;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            body {
+              font-family: 'Hind Siliguri', sans-serif;
+              margin: 0;
+              padding: 0;
+              color: #0f172a;
+              font-size: 12px;
+              background: #fff;
+            }
+            .doc-header {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              border-bottom: 2px solid #0f224a;
+              padding-bottom: 10px;
+              margin-bottom: 14px;
+            }
+            .brand {
+              display: flex;
+              align-items: center;
+              gap: 10px;
+            }
+            .brand img {
+              width: 44px;
+              height: 44px;
+              object-fit: contain;
+            }
+            .brand h1 {
+              margin: 0;
+              font-size: 18px;
+              color: #0f224a;
+              font-weight: 700;
+            }
+            .brand p {
+              margin: 2px 0 0;
+              font-size: 11px;
+              color: #475569;
+            }
+            .tour-meta {
+              text-align: right;
+              font-size: 11px;
+              line-height: 1.45;
+            }
+            .tour-meta strong {
+              color: #ea580c;
+              font-size: 13px;
+            }
+            .page-break {
+              page-break-before: always;
+              margin-top: 12px;
+            }
+            .bus-header {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              background: #f1f5f9;
+              border: 1px solid #cbd5e1;
+              border-left: 4px solid #0f224a;
+              border-radius: 6px;
+              padding: 8px 12px;
+              margin-bottom: 10px;
+            }
+            .bus-header h2 {
+              margin: 0;
+              font-size: 14px;
+              color: #0f224a;
+            }
+            .bus-meta {
+              margin: 2px 0 0;
+              font-size: 11px;
+              color: #475569;
+            }
+            .branch-badge {
+              font-size: 11px;
+              font-weight: 700;
+              padding: 3px 10px;
+              border-radius: 999px;
+            }
+            .branch-badge.boys {
+              background: #dbeafe;
+              color: #1e40af;
+              border: 1px solid #93c5fd;
+            }
+            .branch-badge.girls {
+              background: #ffe4e6;
+              color: #9f1239;
+              border: 1px solid #fda4af;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 11px;
+            }
+            th, td {
+              border: 1px solid #cbd5e1;
+              padding: 6px 7px;
+              text-align: left;
+            }
+            th {
+              background: #0f224a;
+              color: #ffffff;
+              font-weight: 600;
+            }
+            tr:nth-child(even) td {
+              background: #f8fafc;
+            }
+            tr {
+              page-break-inside: avoid;
+            }
+            .guest-tag {
+              display: inline-block;
+              font-size: 9px;
+              background: #fef3c7;
+              color: #92400e;
+              border: 1px solid #fcd34d;
+              padding: 0 4px;
+              border-radius: 4px;
+              margin-left: 4px;
+            }
+            .status {
+              font-size: 10px;
+              font-weight: 700;
+            }
+            .status.paid { color: #047857; }
+            .status.free_admission { color: #b45309; }
+            .status.pending { color: #be123c; }
+            .checkbox {
+              display: inline-block;
+              width: 14px;
+              height: 14px;
+              border: 1.5px solid #475569;
+              border-radius: 3px;
+              vertical-align: middle;
+            }
+            .signature-row {
+              display: flex;
+              justify-content: space-between;
+              align-items: flex-end;
+              margin-top: 28px;
+              font-size: 11px;
+              color: #475569;
+            }
+            .sig-line {
+              border-top: 1px dashed #475569;
+              padding-top: 4px;
+              min-width: 210px;
+              text-align: center;
+              font-weight: 600;
+              color: #0f172a;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="doc-header">
+            <div class="brand">
+              <img src="/site-logo.png" alt="Logo" />
+              <div>
+                <h1>আননূর তাহফিজুল কুরআন মাদরাসা</h1>
+                <p>বাসভিত্তিক যাত্রী তালিকা ও উপস্থিতি শিট (Roll Call Sheet)</p>
+              </div>
+            </div>
+            <div class="tour-meta">
+              <strong>${tourSettings.tourTitle}</strong><br />
+              গন্তব্য: ${tourSettings.destination}<br />
+              তারিখ: ${tourSettings.tourDate} | ছাড়ার সময়: ${tourSettings.departureTime}
+            </div>
+          </div>
+
+          ${sectionsHtml}
+        </body>
+      </html>
+    `);
+    doc.close();
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    }, 450);
+  };
+
   const handlePrintAdminTicket = () => {
     const printContent = document.getElementById("admin-printable-ticket");
     if (!printContent) {
@@ -457,7 +769,7 @@ export default function AdminTour() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
+              onClick={handlePrintRollCallSheet}
               className="gap-1.5 text-xs rounded-xl"
             >
               <Printer className="w-3.5 h-3.5" />
