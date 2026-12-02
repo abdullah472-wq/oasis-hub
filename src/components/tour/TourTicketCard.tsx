@@ -163,8 +163,8 @@ export default function TourTicketCard({
         {/* ================= RIGHT COUNTERFOIL STUB (~28% width) ================= */}
         <div className="w-full sm:w-[260px] bg-[#0f224a] text-white p-5 flex flex-col items-center justify-between text-center relative shrink-0">
           {/* Perforated Cutout Notches (Desktop only) */}
-          <div className="hidden sm:block absolute -left-3 top-6 w-6 h-6 rounded-full bg-slate-900 border border-slate-700" />
-          <div className="hidden sm:block absolute -left-3 bottom-6 w-6 h-6 rounded-full bg-slate-900 border border-slate-700" />
+          <div className="hidden sm:block absolute -left-3 top-6 w-6 h-6 rounded-full bg-slate-900 print:bg-white border border-slate-700 print:border-slate-300" />
+          <div className="hidden sm:block absolute -left-3 bottom-6 w-6 h-6 rounded-full bg-slate-900 print:bg-white border border-slate-700 print:border-slate-300" />
 
           {/* Top Orange Pill: বাস টিকেট */}
           <div className="bg-[#ea580c] text-white px-6 py-1 rounded-full font-black text-sm tracking-wide shadow-md">
@@ -212,7 +212,7 @@ export default function TourTicketCard({
           </div>
 
           {/* Bottom Orange Pill: Fee */}
-          <div className="bg-[#ea580c] text-white px-6 py-1.5 rounded-full font-black text-xs sm:text-sm tracking-wide shadow-md w-full max-w-[180px]">
+          <div className="bg-[#ea580c] text-white px-3 py-1.5 rounded-full font-black text-[11px] whitespace-nowrap tracking-wide shadow-md w-full">
             {isFree ? "ফি: ফ্রি (ভর্তি অফার)" : "ফি: ১৫০০৳"}
           </div>
         </div>

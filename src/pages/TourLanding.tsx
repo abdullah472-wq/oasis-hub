@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import TourTicketCard from "@/components/tour/TourTicketCard";
-import { downloadTicketAsPDF } from "@/lib/ticketPdfService";
+import { downloadTicketAsPDF, printTourTicketsPortrait } from "@/lib/ticketPdfService";
 import {
   getTourBuses,
   getTourSettings,
@@ -273,85 +273,15 @@ export default function TourLanding() {
   };
 
   const handlePrintTicket = () => {
-    const printContent = document.getElementById("printable-ticket-content");
-    if (!printContent) {
+    if (!generatedTicket) {
       window.print();
       return;
     }
-
-    const existingIframe = document.getElementById("ticket-print-iframe");
-    if (existingIframe) {
-      existingIframe.remove();
-    }
-
-    const iframe = document.createElement("iframe");
-    iframe.id = "ticket-print-iframe";
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "none";
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document || iframe.contentDocument;
-    if (!doc) {
-      window.print();
-      return;
-    }
-
-    doc.open();
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <title>শিক্ষা সফর ২০২৬ - বাস টিকেট (${generatedTicket?.studentNameBn || "Student"})</title>
-          <link rel="preconnect" href="https://fonts.googleapis.com">
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-          <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-          <script src="https://cdn.tailwindcss.com"></script>
-          <style>
-            @page {
-              size: landscape;
-              margin: 6mm;
-            }
-            * {
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              color-adjust: exact !important;
-              box-sizing: border-box;
-            }
-            body {
-              font-family: 'Hind Siliguri', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-              margin: 0;
-              padding: 16px;
-              background: #ffffff;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              min-height: 100vh;
-            }
-            .ticket-wrap {
-              width: 100%;
-              max-width: 850px;
-              margin: 0 auto;
-            }
-          </style>
-        </head>
-        <body>
-          <div class="ticket-wrap">
-            ${printContent.outerHTML}
-          </div>
-        </body>
-      </html>
-    `);
-    doc.close();
-
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    }, 450);
+    printTourTicketsPortrait(
+      [generatedTicket],
+      settings,
+      `শিক্ষা সফর ২০২৬ - বাস টিকেট (${generatedTicket.studentNameBn})`
+    );
   };
 
   const handleShareTicket = () => {

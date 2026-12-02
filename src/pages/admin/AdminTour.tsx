@@ -24,7 +24,7 @@ import {
   Calendar,
 } from "lucide-react";
 import TourTicketCard from "@/components/tour/TourTicketCard";
-import { downloadTicketAsPDF } from "@/lib/ticketPdfService";
+import { downloadTicketAsPDF, printTourTicketsPortrait } from "@/lib/ticketPdfService";
 import { AdminLayout } from "@/components/admin/layout/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -589,85 +589,27 @@ export default function AdminTour() {
   };
 
   const handlePrintAdminTicket = () => {
-    const printContent = document.getElementById("admin-printable-ticket");
-    if (!printContent) {
+    if (!viewTicket) {
       window.print();
       return;
     }
+    printTourTicketsPortrait(
+      [viewTicket],
+      tourSettings,
+      `শিক্ষা সফর ২০২৬ - বাস টিকেট (${viewTicket.studentNameBn})`
+    );
+  };
 
-    const existingIframe = document.getElementById("ticket-admin-iframe");
-    if (existingIframe) {
-      existingIframe.remove();
-    }
-
-    const iframe = document.createElement("iframe");
-    iframe.id = "ticket-admin-iframe";
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "none";
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document || iframe.contentDocument;
-    if (!doc) {
-      window.print();
+  const handleBatchPrintTickets = () => {
+    if (filteredRegistrations.length === 0) {
+      toast.error("প্রিন্ট করার মতো কোনো টিকিট পাওয়া যায়নি।");
       return;
     }
-
-    doc.open();
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <title>শিক্ষা সফর ২০২৬ - বাস টিকেট (${viewTicket?.studentNameBn || "Student"})</title>
-          <link rel="preconnect" href="https://fonts.googleapis.com">
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-          <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-          <script src="https://cdn.tailwindcss.com"></script>
-          <style>
-            @page {
-              size: landscape;
-              margin: 6mm;
-            }
-            * {
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              color-adjust: exact !important;
-              box-sizing: border-box;
-            }
-            body {
-              font-family: 'Hind Siliguri', sans-serif;
-              margin: 0;
-              padding: 16px;
-              background: #ffffff;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              min-height: 100vh;
-            }
-            .ticket-wrap {
-              width: 100%;
-              max-width: 850px;
-              margin: 0 auto;
-            }
-          </style>
-        </head>
-        <body>
-          <div class="ticket-wrap">
-            ${printContent.outerHTML}
-          </div>
-        </body>
-      </html>
-    `);
-    doc.close();
-
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    }, 450);
+    printTourTicketsPortrait(
+      filteredRegistrations,
+      tourSettings,
+      `শিক্ষা সফর ২০২৬ - সকল বাস টিকেট (${filteredRegistrations.length} টি)`
+    );
   };
 
   // Export CSV
@@ -774,6 +716,16 @@ export default function AdminTour() {
             >
               <Printer className="w-3.5 h-3.5" />
               <span>প্রিন্ট শিট</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleBatchPrintTickets}
+              className="gap-1.5 text-xs rounded-xl border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+            >
+              <Ticket className="w-3.5 h-3.5" />
+              <span>টিকিট প্রিন্ট (৪টি/পাতা)</span>
             </Button>
 
             <Button
