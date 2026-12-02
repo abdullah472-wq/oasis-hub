@@ -1,6 +1,8 @@
 export type TourBranch = "boys" | "girls";
 
-export type JerseySize = "S" | "M" | "L" | "XL" | "XXL";
+export const BOYS_JERSEY_SIZES = ["20", "22", "24", "26"] as const;
+export type BoysJerseySize = (typeof BOYS_JERSEY_SIZES)[number];
+export type JerseySize = BoysJerseySize | "N/A" | "S" | "M" | "L" | "XL" | "XXL";
 
 export type TourPaymentStatus = "paid" | "pending" | "free_admission";
 
@@ -29,17 +31,19 @@ export interface TourSeat {
 export interface TourRegistration {
   id: string;
   ticketNumber: string; // e.g. "AN-TOUR26-001"
-  studentId: string; // MANDATORY: Required to have registered / admitted student ID
+  studentId: string; // Mandatory for students; auto-assigned e.g. "G-101" for guests
+  isGuest?: boolean;
+  guestRelation?: string;
   studentNameBn: string;
   studentNameEn?: string;
   branch: TourBranch; // "boys" | "girls"
-  classGrade: string; // e.g., "হিফজুল কুরআন", "৩য় শ্রেণি"
+  classGrade: string; // e.g., "হিফজুল কুরআন", "৩য় শ্রেণি", or "অতিথি (Guest)"
   guardianName?: string;
   guardianPhone: string;
   busId: string;
   busName: string;
   seatNumber: string; // e.g., "B3"
-  jerseySize: JerseySize; // S, M, L, XL, XXL
+  jerseySize: JerseySize; // 20, 22, 24, 26 for boys; "N/A" for girls
   paymentStatus: TourPaymentStatus; // "paid" | "pending" | "free_admission"
   paymentMethod?: string; // "cash_office" | "bkash" | "free_offer"
   paidAmount: number; // e.g. 1500 or 0
@@ -52,7 +56,8 @@ export interface TourSettings {
   isBookingOpen: boolean;
   tourTitle: string;
   destination: string;
-  tourDate: string; // "২০২৬-১২-২৮" (28 December 2026)
+  tourDate: string; // "২৮ ডিসেম্বর ২০২৬, সোমবার"
+  tourStartIso?: string; // ISO local datetime for countdown e.g. "2026-12-28T08:00"
   departureTime: string; // "সকাল ০৮:০০ টা"
   departureLocation: string; // "মাদরাসা প্রধান ক্যাম্পাস ভবন"
   regularFee: number; // 1500

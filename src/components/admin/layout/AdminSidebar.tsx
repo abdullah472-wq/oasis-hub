@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -24,6 +25,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSiteSettings } from "@/lib/siteSettings";
+import { getAdminAllowedPaths } from "@/lib/adminPermissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -159,6 +161,20 @@ export const AdminSidebar = ({ isOpen, onClose }: AdminSidebarProps) => {
   const { profile, logout } = useAuth();
   const { t } = useLanguage();
   const { settings } = useSiteSettings();
+  const [allowedPaths, setAllowedPaths] = useState<string[]>(() =>
+    getAdminAllowedPaths(profile?.email, profile?.role)
+  );
+
+  useEffect(() => {
+    const syncPerms = () => setAllowedPaths(getAdminAllowedPaths(profile?.email, profile?.role));
+    syncPerms();
+    window.addEventListener("admin_permissions_updated", syncPerms);
+    return () => window.removeEventListener("admin_permissions_updated", syncPerms);
+  }, [profile?.email, profile?.role]);
+
+  const visibleNavItems = adminNavItems.filter(
+    (item) => profile?.role === "super_admin" || allowedPaths.includes(item.path)
+  );
 
   return (
     <>
@@ -213,7 +229,7 @@ export const AdminSidebar = ({ isOpen, onClose }: AdminSidebarProps) => {
           <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
             {t("মডিউল তালিকা", "CMS Modules")}
           </div>
-          {adminNavItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive =
               location.pathname === item.path ||

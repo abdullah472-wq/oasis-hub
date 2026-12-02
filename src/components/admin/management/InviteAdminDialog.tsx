@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { supabase, logAdminActivity } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UserRole } from "@/types/cms";
+import { ADMIN_PERMISSION_MODULES, saveAdminAllowedPaths } from "@/lib/adminPermissions";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +42,12 @@ export const InviteAdminDialog = ({
     email: "",
     role: "editor" as UserRole,
   });
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([
+    "/admin/dashboard",
+    "/admin/tour",
+    "/admin/notices",
+    "/admin/admissions",
+  ]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +89,10 @@ export const InviteAdminDialog = ({
       if (error) {
         // If RLS prevents or auth id required, notify user
         console.warn("Profile insert note:", error);
+      }
+
+      if (formData.role === "editor") {
+        saveAdminAllowedPaths(formData.email, selectedPaths);
       }
 
       await logAdminActivity(
@@ -191,6 +202,45 @@ export const InviteAdminDialog = ({
               </SelectContent>
             </Select>
           </div>
+
+          {/* Module Permissions for Editor */}
+          {formData.role === "editor" && (
+            <div className="space-y-2 rounded-xl border border-border/70 bg-muted/20 p-3">
+              <Label className="text-xs font-bold">
+                {t("অনুমোদিত মডিউল / পেজসমূহ (যেমন: tour-2026):", "Allowed Pages / Modules:")}
+              </Label>
+              <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
+                {ADMIN_PERMISSION_MODULES.map((mod) => {
+                  const checked = selectedPaths.includes(mod.path);
+                  return (
+                    <label
+                      key={mod.key}
+                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] cursor-pointer transition-colors ${
+                        checked
+                          ? "bg-primary/10 border-primary/40 font-semibold text-foreground"
+                          : "bg-background border-border/60 text-muted-foreground"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={mod.path === "/admin/dashboard"}
+                        onChange={() =>
+                          setSelectedPaths((prev) =>
+                            prev.includes(mod.path)
+                              ? prev.filter((p) => p !== mod.path)
+                              : [...prev, mod.path]
+                          )
+                        }
+                        className="rounded accent-primary"
+                      />
+                      <span className="truncate">{t(mod.titleBn, mod.titleEn)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <DialogFooter className="gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={loading}>

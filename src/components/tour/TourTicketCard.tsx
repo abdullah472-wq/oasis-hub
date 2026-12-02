@@ -1,5 +1,6 @@
 import React from "react";
 import type { TourRegistration } from "@/types/tour";
+import { getTourSettings } from "@/lib/tourService";
 
 interface TourTicketCardProps {
   registration: TourRegistration;
@@ -12,10 +13,12 @@ export default function TourTicketCard({
   id = "printable-ticket-content",
   className = "",
 }: TourTicketCardProps) {
+  const settings = getTourSettings();
   const isFree =
     registration.paidAmount === 0 ||
     registration.paymentStatus === "free_admission";
   const genderText = registration.branch === "boys" ? "ছেলে" : "মেয়ে";
+  const showJersey = registration.branch === "boys" && registration.jerseySize && registration.jerseySize !== "N/A";
 
   return (
     <div
@@ -72,12 +75,12 @@ export default function TourTicketCard({
             {/* Title & Key Tour Info */}
             <div className="relative z-10 text-center sm:text-left space-y-1">
               <h1 className="text-2xl sm:text-3xl font-black text-[#ea580c] tracking-tight">
-                বার্ষিক শিক্ষা সফর – ২০২৬
+                {settings.tourTitle || "বার্ষিক শিক্ষা সফর – ২০২৬"}
               </h1>
               <div className="pt-1 space-y-0.5 text-xs sm:text-sm font-bold text-[#0f224a]">
-                <p>গন্তব্য: নন্দন পার্ক, সাভার, ঢাকা</p>
-                <p>তারিখ: ২৮ ডিসেম্বর ২০২৬ (সোমবার)</p>
-                <p>ছাড়ার সময়: সকাল ৮:০০টা (মাদরাসার গেইট থেকে)</p>
+                <p>গন্তব্য: {settings.destination || "নন্দন পার্ক, সাভার, ঢাকা"}</p>
+                <p>তারিখ: {settings.tourDate || "২৮ ডিসেম্বর ২০২৬ (সোমবার)"}</p>
+                <p>ছাড়ার সময়: {settings.departureTime || "সকাল ৮:০০টা"} (মাদরাসার গেইট থেকে)</p>
               </div>
             </div>
 
@@ -136,11 +139,13 @@ export default function TourTicketCard({
               {/* Line 4: Grade, Jersey, Ticket No (Compact helpful info) */}
               <div className="pt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
                 <span>
-                  শ্রেণি: <strong className="text-slate-800">{registration.classGrade}</strong>
+                  {registration.isGuest ? "ধরন" : "শ্রেণি"}: <strong className="text-slate-800">{registration.classGrade}</strong>
                 </span>
-                <span>
-                  জার্সি: <strong className="text-amber-800">{registration.jerseySize}</strong>
-                </span>
+                {showJersey && (
+                  <span>
+                    টি-শার্ট সাইজ: <strong className="text-amber-800">{registration.jerseySize}</strong>
+                  </span>
+                )}
                 <span>
                   টিকেট কোড: <strong className="font-mono text-slate-700">{registration.ticketNumber}</strong>
                 </span>
@@ -183,7 +188,7 @@ export default function TourTicketCard({
               নন্দন পার্ক, সাভার
             </h4>
             <p className="text-[10px] text-slate-300">
-              ২৮ ডিসেম্বর ২০২৬ | সকাল ৮:০০টা
+              {settings.tourDate} | {settings.departureTime}
             </p>
 
             <div className="w-full border-t border-white/20 my-2 pt-2 text-left space-y-1 text-xs">

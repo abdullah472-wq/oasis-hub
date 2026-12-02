@@ -18,6 +18,7 @@ export const DEFAULT_TOUR_SETTINGS: TourSettings = {
   tourTitle: "বার্ষিক শিক্ষা সফর – ২০২৬",
   destination: "নন্দন পার্ক, সাভার, ঢাকা",
   tourDate: "২৮ ডিসেম্বর ২০২৬, সোমবার",
+  tourStartIso: "2026-12-28T08:00",
   departureTime: "সকাল ০৮:০০ টা",
   departureLocation: "আননূর তাহফিজুল কুরআন মাদ্রাসা প্রধান ক্যাম্পাস",
   regularFee: 1500,
@@ -231,7 +232,9 @@ export function saveTourRegistrationsToCache(items: TourRegistration[]): void {
 }
 
 export interface RegisterForTourInput {
-  studentId: string; // MANDATORY
+  studentId?: string; // Mandatory for students; optional for guests
+  isGuest?: boolean;
+  guestRelation?: string;
   studentNameBn: string;
   studentNameEn?: string;
   branch: TourBranch; // "boys" | "girls"
@@ -240,38 +243,46 @@ export interface RegisterForTourInput {
   guardianPhone: string;
   busId: string;
   seatNumber: string; // e.g., "B3"
-  jerseySize: JerseySize;
+  jerseySize?: JerseySize;
   paymentMethod?: "cash_office" | "bkash" | "free_offer";
   transactionId?: string;
   notes?: string;
 }
 
 /**
- * Registers a student for the tour.
- * Validates mandatory student ID, seat availability, and creates a boarding pass ticket.
+ * Registers a student or guest for the tour.
+ * Validates mandatory student ID (for students), seat availability, and creates a boarding pass ticket.
  */
 export async function registerStudentForTour(
   input: RegisterForTourInput
 ): Promise<{ success: boolean; registration?: TourRegistration; error?: string }> {
-  const studentId = input.studentId.trim();
-  if (!studentId) {
+  const isGuest = Boolean(input.isGuest);
+  const current = getTourRegistrations();
+
+  let studentId = (input.studentId || "").trim();
+  if (!isGuest && !studentId) {
     return {
       success: false,
       error: "শিক্ষার্থী আইডি (Student ID) প্রদান করা বাধ্যতামূলক। নতুন শিক্ষার্থী হলে প্রথমে ২০২৭ শিক্ষাবর্ষে ভর্তি সম্পন্ন করুন।",
     };
   }
 
-  const current = getTourRegistrations();
+  if (isGuest && !studentId) {
+    const guestCount = current.filter((r) => r.isGuest).length + 1;
+    studentId = `G-${guestCount < 10 ? `0${guestCount}` : guestCount}`;
+  }
 
-  // Check if this student ID has already registered
-  const alreadyRegistered = current.find(
-    (r) => r.studentId.toLowerCase() === studentId.toLowerCase()
-  );
-  if (alreadyRegistered) {
-    return {
-      success: false,
-      error: `এই শিক্ষার্থী আইডি (${studentId})-এর অধীনে ইতিমধ্যে সিট ${alreadyRegistered.seatNumber} বুক করা রয়েছে।`,
-    };
+  // Check if this student ID has already registered (for non-guests)
+  if (!isGuest) {
+    const alreadyRegistered = current.find(
+      (r) => !r.isGuest && r.studentId.toLowerCase() === studentId.toLowerCase()
+    );
+    if (alreadyRegistered) {
+      return {
+        success: false,
+        error: `এই শিক্ষার্থী আইডি (${studentId})-এর অধীনে ইতিমধ্যে সিট ${alreadyRegistered.seatNumber} বুক করা রয়েছে।`,
+      };
+    }
   }
 
   // Validate bus and seat
@@ -282,7 +293,7 @@ export async function registerStudentForTour(
   if (seatTaken) {
     return {
       success: false,
-      error: `সিট ${seatUpper} ইতিমধ্যে অন্য শিক্ষার্থী বুক করে ফেলেছেন। অনুগ্রহ করে অন্য কোনো খালি সিট বেছে নিন।`,
+      error: `সিট ${seatUpper} ইতিমধ্যে অন্য যাত্রী বুক করে ফেলেছেন। অনুগ্রহ করে অন্য কোনো খালি সিট বেছে নিন।`,
     };
   }
 
@@ -294,27 +305,37 @@ export async function registerStudentForTour(
   const ticketSequence = 100 + current.length + 1;
   const ticketNumber = `AN-TRIP26-${ticketSequence}`;
 
-  // Determine payment status: if "free_offer", mark as free_admission
-  const isFreeOffer = input.paymentMethod === "free_offer";
+  // Determine payment status: guests cannot use free_offer
+  const isFreeOffer = !isGuest && input.paymentMethod === "free_offer";
   const paymentStatus: TourPaymentStatus = isFreeOffer ? "free_admission" : "pending";
-  const paidAmount = isFreeOffer ? 0 : 0; // pending confirmation
+  const paidAmount = 0;
+
+  // Girls branch has no jersey size
+  const resolvedJerseySize: JerseySize =
+    input.branch === "girls" ? "N/A" : input.jerseySize || "22";
 
   const newRegistration: TourRegistration = {
     id: `tour-reg-${Date.now()}`,
     ticketNumber,
     studentId,
+    isGuest,
+    guestRelation: input.guestRelation?.trim() || undefined,
     studentNameBn: input.studentNameBn.trim(),
     studentNameEn: input.studentNameEn?.trim() || undefined,
     branch: input.branch,
-    classGrade: input.classGrade.trim(),
+    classGrade: isGuest
+      ? input.guestRelation?.trim() || "অতিথি (Guest)"
+      : input.classGrade.trim(),
     guardianName: input.guardianName?.trim() || undefined,
     guardianPhone: input.guardianPhone.trim(),
     busId: input.busId,
     busName,
     seatNumber: seatUpper,
-    jerseySize: input.jerseySize,
+    jerseySize: resolvedJerseySize,
     paymentStatus,
-    paymentMethod: input.paymentMethod || "cash_office",
+    paymentMethod: isGuest && input.paymentMethod === "free_offer"
+      ? "cash_office"
+      : input.paymentMethod || "cash_office",
     paidAmount,
     transactionId: input.transactionId?.trim() || undefined,
     registeredAt: new Date().toISOString(),
@@ -422,35 +443,41 @@ export interface TourStats {
   totalPaidCount: number;
   totalPendingCount: number;
   totalFreeAdmissionCount: number;
+  totalGuestCount: number;
   totalAmountCollected: number;
   boysCount: number;
   girlsCount: number;
-  jerseyBreakdown: Record<JerseySize, number>;
+  jerseyBreakdown: Record<"20" | "22" | "24" | "26", number>;
 }
 
 export function calculateTourStats(registrations?: TourRegistration[]): TourStats {
   const list = registrations || getTourRegistrations();
 
-  const jerseyMap: Record<JerseySize, number> = {
-    S: 0,
-    M: 0,
-    L: 0,
-    XL: 0,
-    XXL: 0,
+  const jerseyMap: Record<"20" | "22" | "24" | "26", number> = {
+    "20": 0,
+    "22": 0,
+    "24": 0,
+    "26": 0,
   };
 
   let totalPaid = 0;
   let totalPending = 0;
   let totalFree = 0;
+  let totalGuests = 0;
   let totalAmount = 0;
   let boys = 0;
   let girls = 0;
 
   for (const item of list) {
-    if (item.jerseySize && jerseyMap[item.jerseySize] !== undefined) {
-      jerseyMap[item.jerseySize]++;
+    if (
+      item.branch === "boys" &&
+      item.jerseySize &&
+      item.jerseySize in jerseyMap
+    ) {
+      jerseyMap[item.jerseySize as "20" | "22" | "24" | "26"]++;
     }
 
+    if (item.isGuest) totalGuests++;
     if (item.branch === "boys") boys++;
     else if (item.branch === "girls") girls++;
 
@@ -469,6 +496,7 @@ export function calculateTourStats(registrations?: TourRegistration[]): TourStat
     totalPaidCount: totalPaid,
     totalPendingCount: totalPending,
     totalFreeAdmissionCount: totalFree,
+    totalGuestCount: totalGuests,
     totalAmountCollected: totalAmount,
     boysCount: boys,
     girlsCount: girls,

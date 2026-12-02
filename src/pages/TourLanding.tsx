@@ -61,7 +61,7 @@ import type {
 } from "@/types/tour";
 
 export default function TourLanding() {
-  const settings = getTourSettings();
+  const [settings, setSettings] = useState(() => getTourSettings());
   const [buses, setBuses] = useState<TourBus[]>([]);
   const [registrations, setRegistrations] = useState<TourRegistration[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<TourBranch>("boys");
@@ -69,12 +69,14 @@ export default function TourLanding() {
   const [selectedSeat, setSelectedSeat] = useState<string>("");
 
   // Form inputs
+  const [isGuest, setIsGuest] = useState(false);
+  const [guestRelation, setGuestRelation] = useState("");
   const [studentId, setStudentId] = useState("");
   const [studentNameBn, setStudentNameBn] = useState("");
   const [classGrade, setClassGrade] = useState("");
   const [guardianPhone, setGuardianPhone] = useState("");
   const [guardianName, setGuardianName] = useState("");
-  const [jerseySize, setJerseySize] = useState<JerseySize>("M");
+  const [jerseySize, setJerseySize] = useState<JerseySize>("22");
   const [paymentMethod, setPaymentMethod] = useState<"cash_office" | "bkash" | "free_offer">("cash_office");
   const [transactionId, setTransactionId] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -102,11 +104,14 @@ export default function TourLanding() {
 
   useEffect(() => {
     loadData();
+    const handleSettingsUpdate = () => setSettings(getTourSettings());
     window.addEventListener("tour_buses_updated", loadData);
     window.addEventListener("tour_registrations_updated", loadData);
+    window.addEventListener("tour_settings_updated", handleSettingsUpdate);
     return () => {
       window.removeEventListener("tour_buses_updated", loadData);
       window.removeEventListener("tour_registrations_updated", loadData);
+      window.removeEventListener("tour_settings_updated", handleSettingsUpdate);
     };
   }, []);
 
@@ -144,15 +149,17 @@ export default function TourLanding() {
     return buses.find((b) => b.id === selectedBusId);
   }, [buses, selectedBusId]);
 
-  // Countdown Calculation (Target: 28 Dec 2026, 08:00:00 AM)
+  // Countdown Calculation (Dynamic from Admin Tour Settings)
   useEffect(() => {
-    const targetDate = new Date("2026-12-28T08:00:00+06:00").getTime();
+    const isoRaw = settings.tourStartIso || "2026-12-28T08:00";
+    const isoWithTz = isoRaw.includes("+") || isoRaw.includes("Z") ? isoRaw : `${isoRaw.length === 16 ? `${isoRaw}:00` : isoRaw}+06:00`;
+    const targetDate = new Date(isoWithTz).getTime();
 
     const updateCountdown = () => {
       const now = new Date().getTime();
       const difference = targetDate - now;
 
-      if (difference <= 0) {
+      if (difference <= 0 || Number.isNaN(targetDate)) {
         setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
         return;
       }
@@ -168,29 +175,29 @@ export default function TourLanding() {
     updateCountdown();
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [settings.tourStartIso]);
 
   // Handle Form Submit
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!studentId.trim()) {
+    if (!isGuest && !studentId.trim()) {
       toast.error("শিক্ষার্থী আইডি (Student ID) দেওয়া বাধ্যতামূলক!");
       return;
     }
 
     if (!studentNameBn.trim()) {
-      toast.error("শিক্ষার্থীর নাম বাংলায় প্রদান করুন!");
+      toast.error(isGuest ? "অতিথির নাম বাংলায় প্রদান করুন!" : "শিক্ষার্থীর নাম বাংলায় প্রদান করুন!");
       return;
     }
 
-    if (!classGrade.trim()) {
+    if (!isGuest && !classGrade.trim()) {
       toast.error("শ্রেণি / জামাত উল্লেখ করুন!");
       return;
     }
 
     if (!guardianPhone.trim()) {
-      toast.error("অভিভাবকের মোবাইল নম্বর প্রদান করুন!");
+      toast.error(isGuest ? "অতিথির মোবাইল নম্বর প্রদান করুন!" : "অভিভাবকের মোবাইল নম্বর প্রদান করুন!");
       return;
     }
 
@@ -207,16 +214,18 @@ export default function TourLanding() {
     setSubmitting(true);
     try {
       const result = await registerStudentForTour({
+        isGuest,
+        guestRelation: isGuest ? guestRelation.trim() || "অতিথি (Guest)" : undefined,
         studentId: studentId.trim(),
         studentNameBn: studentNameBn.trim(),
         branch: selectedBranch,
-        classGrade: classGrade.trim(),
+        classGrade: isGuest ? guestRelation.trim() || "অতিথি (Guest)" : classGrade.trim(),
         guardianName: guardianName.trim(),
         guardianPhone: guardianPhone.trim(),
         busId: selectedBusId,
         seatNumber: selectedSeat,
-        jerseySize,
-        paymentMethod,
+        jerseySize: selectedBranch === "girls" ? "N/A" : jerseySize,
+        paymentMethod: isGuest && paymentMethod === "free_offer" ? "cash_office" : paymentMethod,
         transactionId: transactionId.trim(),
       });
 
@@ -231,6 +240,7 @@ export default function TourLanding() {
 
       // Reset form
       setStudentId("");
+      setGuestRelation("");
       setStudentNameBn("");
       setClassGrade("");
       setGuardianPhone("");
@@ -408,7 +418,7 @@ export default function TourLanding() {
                   <Calendar className="w-4 h-4" />
                   <span>ভ্রমণের তারিখ</span>
                 </div>
-                <div className="font-bold text-sm sm:text-base text-white">২৮ ডিসেম্বর ২০২৬ (সোম)</div>
+                <div className="font-bold text-sm sm:text-base text-white">{settings.tourDate}</div>
               </div>
 
               <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-3.5">
@@ -416,7 +426,7 @@ export default function TourLanding() {
                   <Clock className="w-4 h-4" />
                   <span>বাস ছাড়ার সময়</span>
                 </div>
-                <div className="font-bold text-sm sm:text-base text-white">সকাল ০৮:০০ টা</div>
+                <div className="font-bold text-sm sm:text-base text-white">{settings.departureTime}</div>
               </div>
 
               <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-3.5">
@@ -591,7 +601,7 @@ export default function TourLanding() {
             <CardContent className="text-sm text-slate-600 space-y-2">
               <p>• উন্নত মানের প্রিমিয়াম ফেব্রিক জার্সি।</p>
               <p>• মাদরাসা লোগো ও শিক্ষা সফরের নান্দনিক ডিজাইন।</p>
-              <p>• সাইজ অপশন: S (৩৬), M (৩৮), L (৪০), XL (৪২), XXL (৪৪)।</p>
+              <p>• ছাত্র শাখার সাইজ: 20, 22, 24, 26।</p>
             </CardContent>
           </Card>
         </div>
@@ -728,18 +738,18 @@ export default function TourLanding() {
                         const s4 = rowSeats.find((s) => s.seatNumber === `${row}4`);
 
                         const renderSeatBtn = (seat?: TourSeat) => {
-                          if (!seat) return <div className="w-10 h-10" />;
+                          if (!seat) return <div className="min-w-[44px] sm:min-w-[54px] h-11 sm:h-12" />;
 
                           const isSelected = selectedSeat === seat.seatNumber;
                           const isBooked = seat.isBooked;
                           const isReserved = seat.isReservedForStaff;
 
-                          let btnClasses = "w-10 h-10 sm:w-11 sm:h-11 rounded-xl font-bold text-xs flex flex-col items-center justify-center transition-all ";
+                          let btnClasses = "min-w-[44px] sm:min-w-[54px] max-w-[66px] h-11 sm:h-12 px-1 rounded-xl font-bold text-xs flex flex-col items-center justify-center transition-all ";
 
                           if (isSelected) {
                             btnClasses += "bg-blue-600 text-white shadow-md shadow-blue-500/30 scale-105 border-2 border-blue-700";
                           } else if (isBooked) {
-                            btnClasses += "bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed";
+                            btnClasses += "bg-slate-200 text-slate-600 border border-slate-300 cursor-not-allowed";
                           } else if (isReserved) {
                             btnClasses += "bg-amber-100 text-amber-800 border border-amber-300 cursor-not-allowed";
                           } else {
@@ -755,15 +765,15 @@ export default function TourLanding() {
                               className={btnClasses}
                               title={
                                 isBooked
-                                  ? `সিট ${seat.seatNumber} ইতিমধ্যে বুকড (${seat.bookedByStudentName || "শিক্ষার্থী"})`
+                                  ? `সিট ${seat.seatNumber} বুকড • আইডি: ${seat.bookedByStudentId || "N/A"} (${seat.bookedByStudentName || "যাত্রী"})`
                                   : isReserved
                                   ? `সিট ${seat.seatNumber} ওস্তাদ / শিক্ষকমণ্ডলীর জন্য সংরক্ষিত`
                                   : `সিট ${seat.seatNumber} বেছে নিন`
                               }
                             >
-                              <span>{seat.seatNumber}</span>
-                              <span className="text-[9px] opacity-75 font-normal">
-                                {isBooked ? "বুকড" : isReserved ? "ওস্তাদ" : "খালি"}
+                              <span className="leading-none">{seat.seatNumber}</span>
+                              <span className="text-[9px] font-mono font-bold opacity-90 truncate max-w-full mt-0.5 leading-none">
+                                {isBooked ? (seat.bookedByStudentId || "বুকড") : isReserved ? "ওস্তাদ" : "খালি"}
                               </span>
                             </button>
                           );
@@ -835,48 +845,104 @@ export default function TourLanding() {
 
                 <CardContent className="p-6">
                   <form onSubmit={handleBookingSubmit} className="space-y-4">
-                    {/* MANDATORY STUDENT ID */}
-                    <div className="space-y-1.5 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200">
-                      <div className="flex items-center justify-between">
-                        <Label htmlFor="studentId" className="text-xs font-bold text-slate-800 flex items-center gap-1">
-                          <span>শিক্ষার্থী আইডি (Student ID) *</span>
-                          <span className="text-rose-500 font-black">*</span>
-                        </Label>
-                        <Badge variant="outline" className="text-[10px] bg-amber-200/60 text-amber-900 border-amber-300">
-                          বাধ্যতামূলক
-                        </Badge>
-                      </div>
-                      <Input
-                        id="studentId"
-                        required
-                        placeholder="e.g. 2026-N042 বা অফিস আইডি"
-                        value={studentId}
-                        onChange={(e) => setStudentId(e.target.value)}
-                        className="bg-white border-amber-300 font-mono font-semibold"
-                      />
-                      <p className="text-[11px] text-slate-600 leading-relaxed">
-                        ⚠️ শিক্ষা সফরে অংশগ্রহণের জন্য মাদরাসার <strong>Student ID</strong> বাধ্যতামূলক। নতুন শিক্ষার্থী হলে প্রথমে ২০২৭ শিক্ষাবর্ষে ভর্তি হয়ে আইডি সংগ্রহ করতে হবে।
-                      </p>
-                      <div className="pt-1">
-                        <Link
-                          to="/admission-form"
-                          className="text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1"
+                    {/* BOOKING TYPE: STUDENT OR GUEST */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-slate-700">
+                        বুকিংয়ের ধরন নির্বাচন করুন *
+                      </Label>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setIsGuest(false)}
+                          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+                            !isGuest
+                              ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          }`}
                         >
-                          <span>ভর্তি হননি? এখানে ক্লিক করে অনলাইনে ভর্তি হোন</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </Link>
+                          <span>🎓</span>
+                          <span>শিক্ষার্থী (Student)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsGuest(true);
+                            if (paymentMethod === "free_offer") {
+                              setPaymentMethod("cash_office");
+                            }
+                          }}
+                          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
+                            isGuest
+                              ? "bg-amber-600 text-white border-amber-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span>🤝</span>
+                          <span>অতিথি / অভিভাবক (Guest)</span>
+                        </button>
                       </div>
                     </div>
 
-                    {/* Student Name */}
+                    {/* MANDATORY STUDENT ID (Only for Students) */}
+                    {!isGuest ? (
+                      <div className="space-y-1.5 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200">
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="studentId" className="text-xs font-bold text-slate-800 flex items-center gap-1">
+                            <span>শিক্ষার্থী আইডি (Student ID) *</span>
+                            <span className="text-rose-500 font-black">*</span>
+                          </Label>
+                          <Badge variant="outline" className="text-[10px] bg-amber-200/60 text-amber-900 border-amber-300">
+                            বাধ্যতামূলক
+                          </Badge>
+                        </div>
+                        <Input
+                          id="studentId"
+                          required={!isGuest}
+                          placeholder="e.g. 2026-N042 বা অফিস আইডি"
+                          value={studentId}
+                          onChange={(e) => setStudentId(e.target.value)}
+                          className="bg-white border-amber-300 font-mono font-semibold"
+                        />
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          ⚠️ শিক্ষা সফরে অংশগ্রহণের জন্য মাদরাসার <strong>Student ID</strong> বাধ্যতামূলক। নতুন শিক্ষার্থী হলে প্রথমে ২০২৭ শিক্ষাবর্ষে ভর্তি হয়ে আইডি সংগ্রহ করতে হবে।
+                        </p>
+                        <div className="pt-1">
+                          <Link
+                            to="/admission-form"
+                            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1"
+                          >
+                            <span>ভর্তি হননি? এখানে ক্লিক করে অনলাইনে ভর্তি হোন</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </Link>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200">
+                        <Label htmlFor="guestRelation" className="text-xs font-bold text-slate-800">
+                          অতিথির পরিচয় / সম্পর্ক (ঐচ্ছিক)
+                        </Label>
+                        <Input
+                          id="guestRelation"
+                          placeholder="e.g. অভিভাবক / আমন্ত্রিত অতিথি"
+                          value={guestRelation}
+                          onChange={(e) => setGuestRelation(e.target.value)}
+                          className="bg-white border-blue-200"
+                        />
+                        <p className="text-[11px] text-slate-600">
+                          ✓ অতিথি হিসেবে বুকিং করলে স্বয়ংক্রিয়ভাবে একটি Guest ID প্রদান করা হবে এবং সিট ম্যাপে তা প্রদর্শিত হবে।
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Student / Guest Name */}
                     <div className="space-y-1.5">
                       <Label htmlFor="studentName" className="text-xs font-semibold text-slate-700">
-                        শিক্ষার্থীর নাম (বাংলায়) *
+                        {isGuest ? "অতিথির নাম (বাংলায়) *" : "শিক্ষার্থীর নাম (বাংলায়) *"}
                       </Label>
                       <Input
                         id="studentName"
                         required
-                        placeholder="e.g. মোঃ আব্দুল্লাহ"
+                        placeholder={isGuest ? "e.g. মোঃ করিম সাহেব" : "e.g. মোঃ আব্দুল্লাহ"}
                         value={studentNameBn}
                         onChange={(e) => setStudentNameBn(e.target.value)}
                       />
@@ -926,45 +992,47 @@ export default function TourLanding() {
                       </p>
                     </div>
 
-                    {/* Class / Grade */}
-                    <div className="space-y-1.5">
-                      <Label htmlFor="classGrade" className="text-xs font-semibold text-slate-700">
-                        শ্রেণি / জামাত *
-                      </Label>
-                      <select
-                        id="classGrade"
-                        required
-                        value={classGrade}
-                        onChange={(e) => setClassGrade(e.target.value)}
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer text-slate-800"
-                      >
-                        <option value="">-- শ্রেণি / জামাত নির্বাচন করুন --</option>
-                        <optgroup label="সাধারণ শ্রেণি (Play থেকে ১০ম শ্রেণি)">
-                          <option value="প্লে (Play)">প্লে (Play)</option>
-                          <option value="নার্সারি (Nursery)">নার্সারি (Nursery)</option>
-                          <option value="১ম শ্রেণি (Class 1)">১ম শ্রেণি (Class 1)</option>
-                          <option value="২য় শ্রেণি (Class 2)">২য় শ্রেণি (Class 2)</option>
-                          <option value="৩য় শ্রেণি (Class 3)">৩য় শ্রেণি (Class 3)</option>
-                          <option value="৪র্থ শ্রেণি (Class 4)">৪র্থ শ্রেণি (Class 4)</option>
-                          <option value="৫ম শ্রেণি (Class 5)">৫ম শ্রেণি (Class 5)</option>
-                          <option value="৬ষ্ঠ শ্রেণি (Class 6)">৬ষ্ঠ শ্রেণি (Class 6)</option>
-                          <option value="৭ম শ্রেণি (Class 7)">৭ম শ্রেণি (Class 7)</option>
-                          <option value="৮ম শ্রেণি (Class 8)">৮ম শ্রেণি (Class 8)</option>
-                          <option value="৯ম শ্রেণি (Class 9)">৯ম শ্রেণি (Class 9)</option>
-                          <option value="১০ম শ্রেণি (Class 10)">১০ম শ্রেণি (Class 10)</option>
-                        </optgroup>
-                        <optgroup label="কুরআন ও হিফজ বিভাগ">
-                          <option value="নূরানী বিভাগ (Noorani)">নূরানী বিভাগ (Noorani)</option>
-                          <option value="নাজেরা বিভাগ (Nazera)">নাজেরা বিভাগ (Nazera)</option>
-                          <option value="হিফজুল কুরআন বিভাগ (Hifz)">হিফজুল কুরআন বিভাগ (Hifz)</option>
-                        </optgroup>
-                      </select>
-                    </div>
+                    {/* Class / Grade (Only for Students) */}
+                    {!isGuest && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="classGrade" className="text-xs font-semibold text-slate-700">
+                          শ্রেণি / জামাত *
+                        </Label>
+                        <select
+                          id="classGrade"
+                          required={!isGuest}
+                          value={classGrade}
+                          onChange={(e) => setClassGrade(e.target.value)}
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer text-slate-800"
+                        >
+                          <option value="">-- শ্রেণি / জামাত নির্বাচন করুন --</option>
+                          <optgroup label="সাধারণ শ্রেণি (Play থেকে ১০ম শ্রেণি)">
+                            <option value="প্লে (Play)">প্লে (Play)</option>
+                            <option value="নার্সারি (Nursery)">নার্সারি (Nursery)</option>
+                            <option value="১ম শ্রেণি (Class 1)">১ম শ্রেণি (Class 1)</option>
+                            <option value="২য় শ্রেণি (Class 2)">২য় শ্রেণি (Class 2)</option>
+                            <option value="৩য় শ্রেণি (Class 3)">৩য় শ্রেণি (Class 3)</option>
+                            <option value="৪র্থ শ্রেণি (Class 4)">৪র্থ শ্রেণি (Class 4)</option>
+                            <option value="৫ম শ্রেণি (Class 5)">৫ম শ্রেণি (Class 5)</option>
+                            <option value="৬ষ্ঠ শ্রেণি (Class 6)">৬ষ্ঠ শ্রেণি (Class 6)</option>
+                            <option value="৭ম শ্রেণি (Class 7)">৭ম শ্রেণি (Class 7)</option>
+                            <option value="৮ম শ্রেণি (Class 8)">৮ম শ্রেণি (Class 8)</option>
+                            <option value="৯ম শ্রেণি (Class 9)">৯ম শ্রেণি (Class 9)</option>
+                            <option value="১০ম শ্রেণি (Class 10)">১০ম শ্রেণি (Class 10)</option>
+                          </optgroup>
+                          <optgroup label="কুরআন ও হিফজ বিভাগ">
+                            <option value="নূরানী বিভাগ (Noorani)">নূরানী বিভাগ (Noorani)</option>
+                            <option value="নাজেরা বিভাগ (Nazera)">নাজেরা বিভাগ (Nazera)</option>
+                            <option value="হিফজুল কুরআন বিভাগ (Hifz)">হিফজুল কুরআন বিভাগ (Hifz)</option>
+                          </optgroup>
+                        </select>
+                      </div>
+                    )}
 
-                    {/* Guardian Mobile Number */}
+                    {/* Guardian / Guest Mobile Number */}
                     <div className="space-y-1.5">
                       <Label htmlFor="guardianPhone" className="text-xs font-semibold text-slate-700">
-                        অভিভাবকের মোবাইল নম্বর *
+                        {isGuest ? "অতিথির মোবাইল নম্বর *" : "অভিভাবকের মোবাইল নম্বর *"}
                       </Label>
                       <Input
                         id="guardianPhone"
@@ -976,31 +1044,31 @@ export default function TourLanding() {
                       />
                     </div>
 
-                    {/* Jersey Size Dropdown */}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-slate-700">
-                        জার্সির মাপ (Jersey Size) *
-                      </Label>
-                      <div className="grid grid-cols-5 gap-1.5 text-center">
-                        {(["S", "M", "L", "XL", "XXL"] as JerseySize[]).map((size) => (
-                          <button
-                            type="button"
-                            key={size}
-                            onClick={() => setJerseySize(size)}
-                            className={`py-2 rounded-xl text-xs font-bold border transition-all ${
-                              jerseySize === size
-                                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                            }`}
-                          >
-                            <div>{size}</div>
-                            <div className="text-[9px] font-normal opacity-80">
-                              {size === "S" ? "৩৬\"" : size === "M" ? "৩৮\"" : size === "L" ? "৪০\"" : size === "XL" ? "৪২\"" : "৪৪\""}
-                            </div>
-                          </button>
-                        ))}
+                    {/* Jersey Size Selector — ONLY for Boys Branch (Hidden for Girls) */}
+                    {selectedBranch === "boys" && (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-slate-700">
+                          জার্সি / টি-শার্ট সাইজ (T-Shirt Size) *
+                        </Label>
+                        <div className="grid grid-cols-4 gap-2 text-center">
+                          {(["20", "22", "24", "26"] as JerseySize[]).map((size) => (
+                            <button
+                              type="button"
+                              key={size}
+                              onClick={() => setJerseySize(size)}
+                              className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${
+                                jerseySize === size
+                                  ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                              }`}
+                            >
+                              <div className="text-sm font-extrabold">{size}</div>
+                              <div className="text-[9px] font-normal opacity-80">সাইজ {size}</div>
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Payment Mode Selection */}
                     <div className="space-y-1.5 pt-1">
@@ -1022,19 +1090,21 @@ export default function TourLanding() {
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={paymentMethod === "free_offer"}
-                            onChange={() => setPaymentMethod("free_offer")}
-                            className="text-emerald-600"
-                          />
-                          <div>
-                            <span className="font-bold text-amber-700">২০২৭ সেশনে নতুন ভর্তি (সফর সম্পূর্ণ ফ্রি)</span>
-                            <span className="block text-[11px] text-slate-500">ভর্তি ফি পরিশোধিত থাকলে সফর ফি প্রযোজ্য নয়</span>
-                          </div>
-                        </label>
+                        {!isGuest && (
+                          <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                            <input
+                              type="radio"
+                              name="paymentMethod"
+                              checked={paymentMethod === "free_offer"}
+                              onChange={() => setPaymentMethod("free_offer")}
+                              className="text-emerald-600"
+                            />
+                            <div>
+                              <span className="font-bold text-amber-700">২০২৭ সেশনে নতুন ভর্তি (সফর সম্পূর্ণ ফ্রি)</span>
+                              <span className="block text-[11px] text-slate-500">ভর্তি ফি পরিশোধিত থাকলে সফর ফি প্রযোজ্য নয়</span>
+                            </div>
+                          </label>
+                        )}
 
                         <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
                           <input

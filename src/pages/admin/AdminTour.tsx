@@ -20,6 +20,8 @@ import {
   AlertTriangle,
   Gift,
   Ticket,
+  Settings,
+  Calendar,
 } from "lucide-react";
 import TourTicketCard from "@/components/tour/TourTicketCard";
 import { downloadTicketAsPDF } from "@/lib/ticketPdfService";
@@ -54,6 +56,7 @@ import {
   getTourBuses,
   getTourRegistrations,
   getTourSettings,
+  saveTourSettings,
   calculateTourStats,
   addTourBus,
   deleteTourBus,
@@ -68,11 +71,14 @@ import type {
   TourBranch,
   JerseySize,
   TourPaymentStatus,
+  TourSettings,
 } from "@/types/tour";
 
 export default function AdminTour() {
   const [buses, setBuses] = useState<TourBus[]>([]);
   const [registrations, setRegistrations] = useState<TourRegistration[]>([]);
+  const [tourSettings, setTourSettings] = useState<TourSettings>(() => getTourSettings());
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Filters
@@ -92,6 +98,7 @@ export default function AdminTour() {
 
   // Add Offline Registration Modal
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+  const [offlineIsGuest, setOfflineIsGuest] = useState(false);
   const [offlineStudentId, setOfflineStudentId] = useState("");
   const [offlineName, setOfflineName] = useState("");
   const [offlineBranch, setOfflineBranch] = useState<TourBranch>("boys");
@@ -99,7 +106,7 @@ export default function AdminTour() {
   const [offlinePhone, setOfflinePhone] = useState("");
   const [offlineBusId, setOfflineBusId] = useState("");
   const [offlineSeat, setOfflineSeat] = useState("");
-  const [offlineJersey, setOfflineJersey] = useState<JerseySize>("M");
+  const [offlineJersey, setOfflineJersey] = useState<JerseySize>("22");
   const [offlinePayment, setOfflinePayment] = useState<"cash_office" | "bkash" | "free_offer">("cash_office");
 
   // Copy helper
@@ -200,10 +207,10 @@ export default function AdminTour() {
     return generateBusSeatMatrix(offlineBusId).filter((s) => !s.isBooked && !s.isReservedForStaff);
   }, [offlineBusId, registrations]);
 
-  // Handle Offline Student Registration
+  // Handle Offline Student / Guest Registration
   const handleOfflineStudentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!offlineStudentId.trim()) {
+    if (!offlineIsGuest && !offlineStudentId.trim()) {
       toast.error("শিক্ষার্থী আইডি (Student ID) প্রদান বাধ্যতামূলক!");
       return;
     }
@@ -214,15 +221,17 @@ export default function AdminTour() {
 
     try {
       const res = await registerStudentForTour({
+        isGuest: offlineIsGuest,
+        guestRelation: offlineIsGuest ? offlineClass.trim() || "অতিথি (Guest)" : undefined,
         studentId: offlineStudentId.trim(),
         studentNameBn: offlineName.trim(),
         branch: offlineBranch,
-        classGrade: offlineClass.trim(),
+        classGrade: offlineIsGuest ? offlineClass.trim() || "অতিথি (Guest)" : offlineClass.trim(),
         guardianPhone: offlinePhone.trim(),
         busId: offlineBusId,
         seatNumber: offlineSeat,
-        jerseySize: offlineJersey,
-        paymentMethod: offlinePayment,
+        jerseySize: offlineBranch === "girls" ? "N/A" : offlineJersey,
+        paymentMethod: offlineIsGuest && offlinePayment === "free_offer" ? "cash_office" : offlinePayment,
       });
 
       if (!res.success) {
@@ -230,8 +239,9 @@ export default function AdminTour() {
         return;
       }
 
-      toast.success("অফলাইন শিক্ষার্থী সফলভাবে বুকিং তালিকায় যুক্ত হয়েছে!");
+      toast.success(offlineIsGuest ? "অতিথির সিট বুকিং সফলভাবে যুক্ত হয়েছে!" : "অফলাইন শিক্ষার্থী সফলভাবে বুকিং তালিকায় যুক্ত হয়েছে!");
       setIsAddStudentOpen(false);
+      setOfflineIsGuest(false);
       setOfflineStudentId("");
       setOfflineName("");
       setOfflineClass("");
@@ -245,15 +255,20 @@ export default function AdminTour() {
 
   // Copy Jersey text
   const handleCopyJerseySummary = () => {
+    const totalBoysJerseys =
+      stats.jerseyBreakdown["20"] +
+      stats.jerseyBreakdown["22"] +
+      stats.jerseyBreakdown["24"] +
+      stats.jerseyBreakdown["26"];
+
     const text = `*আননূর তাহফিজুল কুরআন মাদ্রাসা - শিক্ষা সফর ২০২৬*\n` +
-      `*জার্সি অর্ডারের সারসংক্ষেপ:*\n` +
-      `• S (৩৬"): ${stats.jerseyBreakdown.S} টি\n` +
-      `• M (৩৮"): ${stats.jerseyBreakdown.M} টি\n` +
-      `• L (৪০"): ${stats.jerseyBreakdown.L} টি\n` +
-      `• XL (৪২"): ${stats.jerseyBreakdown.XL} টি\n` +
-      `• XXL (৪৪"): ${stats.jerseyBreakdown.XXL} টি\n` +
+      `*টি-শার্ট / জার্সি অর্ডারের সারসংক্ষেপ (ছাত্র শাখা):*\n` +
+      `• সাইজ ২০ (20): ${stats.jerseyBreakdown["20"]} টি\n` +
+      `• সাইজ ২২ (22): ${stats.jerseyBreakdown["22"]} টি\n` +
+      `• সাইজ ২৪ (24): ${stats.jerseyBreakdown["24"]} টি\n` +
+      `• সাইজ ২৬ (26): ${stats.jerseyBreakdown["26"]} টি\n` +
       `-------------------------\n` +
-      `*সর্বমোট জার্সি:* ${stats.totalRegistrations} টি`;
+      `*সর্বমোট জার্সি (ছাত্র):* ${totalBoysJerseys} টি`;
 
     navigator.clipboard.writeText(text);
     setCopiedJersey(true);
@@ -400,13 +415,22 @@ export default function AdminTour() {
       <div className="space-y-6">
         {/* Top Action Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-2xl border border-border/80 shadow-xs">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge className="bg-emerald-600 text-white px-3 py-1 text-xs">
-              সফর তারিখ: ২৮ ডিসেম্বর ২০২৬
+              সফর তারিখ: {tourSettings.tourDate}
             </Badge>
             <Badge variant="outline" className="text-slate-600 text-xs">
-              সময়: সকাল ০৮:০০ টা
+              সময়: {tourSettings.departureTime}
             </Badge>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsSettingsOpen(true)}
+              className="gap-1.5 text-xs rounded-xl h-7 px-2.5 border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>তারিখ ও সময় সেট করুন</span>
+            </Button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -571,32 +595,30 @@ export default function AdminTour() {
             </CardHeader>
 
             <CardContent className="space-y-3">
-              <div className="grid grid-cols-5 gap-2 text-center">
+              <div className="grid grid-cols-4 gap-2 text-center">
                 <div className="bg-muted/50 p-2.5 rounded-2xl border border-border/60">
-                  <span className="text-[10px] text-muted-foreground block font-bold">S (৩৬")</span>
-                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown.S}</span>
+                  <span className="text-[10px] text-muted-foreground block font-bold">সাইজ 20</span>
+                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown["20"]}</span>
                 </div>
                 <div className="bg-muted/50 p-2.5 rounded-2xl border border-border/60">
-                  <span className="text-[10px] text-muted-foreground block font-bold">M (৩৮")</span>
-                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown.M}</span>
+                  <span className="text-[10px] text-muted-foreground block font-bold">সাইজ 22</span>
+                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown["22"]}</span>
                 </div>
                 <div className="bg-muted/50 p-2.5 rounded-2xl border border-border/60">
-                  <span className="text-[10px] text-muted-foreground block font-bold">L (৪০")</span>
-                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown.L}</span>
+                  <span className="text-[10px] text-muted-foreground block font-bold">সাইজ 24</span>
+                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown["24"]}</span>
                 </div>
                 <div className="bg-muted/50 p-2.5 rounded-2xl border border-border/60">
-                  <span className="text-[10px] text-muted-foreground block font-bold">XL (৪২")</span>
-                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown.XL}</span>
-                </div>
-                <div className="bg-muted/50 p-2.5 rounded-2xl border border-border/60">
-                  <span className="text-[10px] text-muted-foreground block font-bold">XXL (৪৪")</span>
-                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown.XXL}</span>
+                  <span className="text-[10px] text-muted-foreground block font-bold">সাইজ 26</span>
+                  <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown["26"]}</span>
                 </div>
               </div>
 
               <div className="p-3 rounded-2xl bg-blue-50/60 border border-blue-200/60 text-xs text-blue-900 flex items-center justify-between">
-                <span>সর্বমোট প্রয়োজনীয় জার্সি সংখ্যা:</span>
-                <strong className="text-sm font-bold text-blue-700">{stats.totalRegistrations} টি</strong>
+                <span>মোট টি-শার্ট (শুধু ছাত্র শাখা):</span>
+                <strong className="text-sm font-bold text-blue-700">
+                  {stats.jerseyBreakdown["20"] + stats.jerseyBreakdown["22"] + stats.jerseyBreakdown["24"] + stats.jerseyBreakdown["26"]} টি
+                </strong>
               </div>
             </CardContent>
           </Card>
@@ -800,7 +822,14 @@ export default function AdminTour() {
                         </td>
 
                         <td className="py-3 px-4 font-bold text-foreground">
-                          {item.studentNameBn}
+                          <div className="flex items-center gap-1.5">
+                            <span>{item.studentNameBn}</span>
+                            {item.isGuest && (
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-300">
+                                Guest
+                              </Badge>
+                            )}
+                          </div>
                         </td>
 
                         <td className="py-3 px-4">
@@ -828,7 +857,11 @@ export default function AdminTour() {
                         </td>
 
                         <td className="py-3 px-4 font-bold">
-                          {item.jerseySize}
+                          {item.branch === "girls" || item.jerseySize === "N/A" ? (
+                            <span className="text-muted-foreground font-normal">—</span>
+                          ) : (
+                            item.jerseySize
+                          )}
                         </td>
 
                         <td className="py-3 px-4">
@@ -1037,12 +1070,38 @@ export default function AdminTour() {
             </DialogHeader>
 
             <form onSubmit={handleOfflineStudentSubmit} className="space-y-3.5 pt-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOfflineIsGuest(false)}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border ${
+                    !offlineIsGuest ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  🎓 শিক্ষার্থী (Student)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOfflineIsGuest(true);
+                    if (offlinePayment === "free_offer") setOfflinePayment("cash_office");
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border ${
+                    offlineIsGuest ? "bg-amber-600 text-white border-amber-600" : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  🤝 অতিথি (Guest)
+                </button>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Student ID *</Label>
+                  <Label className="text-xs font-semibold">
+                    {offlineIsGuest ? "Guest ID (ঐচ্ছিক)" : "Student ID *"}
+                  </Label>
                   <Input
-                    required
-                    placeholder="e.g. 2026-N042"
+                    required={!offlineIsGuest}
+                    placeholder={offlineIsGuest ? "ফাঁকা রাখলে অটো হবে" : "e.g. 2026-N042"}
                     value={offlineStudentId}
                     onChange={(e) => setOfflineStudentId(e.target.value)}
                     className="text-xs font-mono font-bold"
@@ -1050,7 +1109,9 @@ export default function AdminTour() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">শিক্ষার্থীর নাম *</Label>
+                  <Label className="text-xs font-semibold">
+                    {offlineIsGuest ? "অতিথির নাম *" : "শিক্ষার্থীর নাম *"}
+                  </Label>
                   <Input
                     required
                     placeholder="নাম..."
@@ -1076,34 +1137,45 @@ export default function AdminTour() {
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">শ্রেণি / জামাত *</Label>
-                  <select
-                    required
-                    value={offlineClass}
-                    onChange={(e) => setOfflineClass(e.target.value)}
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs ring-offset-background file:border-0 file:bg-transparent file:text-xs file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                  >
-                    <option value="">-- শ্রেণি নির্বাচন করুন --</option>
-                    <optgroup label="সাধারণ শ্রেণি (Play থেকে ১০ম)">
-                      <option value="প্লে (Play)">প্লে (Play)</option>
-                      <option value="নার্সারি (Nursery)">নার্সারি (Nursery)</option>
-                      <option value="১ম শ্রেণি (Class 1)">১ম শ্রেণি (Class 1)</option>
-                      <option value="২য় শ্রেণি (Class 2)">২য় শ্রেণি (Class 2)</option>
-                      <option value="৩য় শ্রেণি (Class 3)">৩য় শ্রেণি (Class 3)</option>
-                      <option value="৪র্থ শ্রেণি (Class 4)">৪র্থ শ্রেণি (Class 4)</option>
-                      <option value="৫ম শ্রেণি (Class 5)">৫ম শ্রেণি (Class 5)</option>
-                      <option value="৬ষ্ঠ শ্রেণি (Class 6)">৬ষ্ঠ শ্রেণি (Class 6)</option>
-                      <option value="৭ম শ্রেণি (Class 7)">৭ম শ্রেণি (Class 7)</option>
-                      <option value="৮ম শ্রেণি (Class 8)">৮ম শ্রেণি (Class 8)</option>
-                      <option value="৯ম শ্রেণি (Class 9)">৯ম শ্রেণি (Class 9)</option>
-                      <option value="১০ম শ্রেণি (Class 10)">১০ম শ্রেণি (Class 10)</option>
-                    </optgroup>
-                    <optgroup label="কুরআন ও হিফজ বিভাগ">
-                      <option value="নূরানী বিভাগ (Noorani)">নূরানী বিভাগ (Noorani)</option>
-                      <option value="নাজেরা বিভাগ (Nazera)">নাজেরা বিভাগ (Nazera)</option>
-                      <option value="হিফজুল কুরআন বিভাগ (Hifz)">হিফজুল কুরআন বিভাগ (Hifz)</option>
-                    </optgroup>
-                  </select>
+                  <Label className="text-xs font-semibold">
+                    {offlineIsGuest ? "পরিচয় / সম্পর্ক" : "শ্রেণি / জামাত *"}
+                  </Label>
+                  {offlineIsGuest ? (
+                    <Input
+                      placeholder="e.g. অভিভাবক / অতিথি"
+                      value={offlineClass}
+                      onChange={(e) => setOfflineClass(e.target.value)}
+                      className="text-xs h-9"
+                    />
+                  ) : (
+                    <select
+                      required={!offlineIsGuest}
+                      value={offlineClass}
+                      onChange={(e) => setOfflineClass(e.target.value)}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs ring-offset-background file:border-0 file:bg-transparent file:text-xs file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                    >
+                      <option value="">-- শ্রেণি নির্বাচন করুন --</option>
+                      <optgroup label="সাধারণ শ্রেণি (Play থেকে ১০ম)">
+                        <option value="প্লে (Play)">প্লে (Play)</option>
+                        <option value="নার্সারি (Nursery)">নার্সারি (Nursery)</option>
+                        <option value="১ম শ্রেণি (Class 1)">১ম শ্রেণি (Class 1)</option>
+                        <option value="২য় শ্রেণি (Class 2)">২য় শ্রেণি (Class 2)</option>
+                        <option value="৩য় শ্রেণি (Class 3)">৩য় শ্রেণি (Class 3)</option>
+                        <option value="৪র্থ শ্রেণি (Class 4)">৪র্থ শ্রেণি (Class 4)</option>
+                        <option value="৫ম শ্রেণি (Class 5)">৫ম শ্রেণি (Class 5)</option>
+                        <option value="৬ষ্ঠ শ্রেণি (Class 6)">৬ষ্ঠ শ্রেণি (Class 6)</option>
+                        <option value="৭ম শ্রেণি (Class 7)">৭ম শ্রেণি (Class 7)</option>
+                        <option value="৮ম শ্রেণি (Class 8)">৮ম শ্রেণি (Class 8)</option>
+                        <option value="৯ম শ্রেণি (Class 9)">৯ম শ্রেণি (Class 9)</option>
+                        <option value="১০ম শ্রেণি (Class 10)">১০ম শ্রেণি (Class 10)</option>
+                      </optgroup>
+                      <optgroup label="কুরআন ও হিফজ বিভাগ">
+                        <option value="নূরানী বিভাগ (Noorani)">নূরানী বিভাগ (Noorani)</option>
+                        <option value="নাজেরা বিভাগ (Nazera)">নাজেরা বিভাগ (Nazera)</option>
+                        <option value="হিফজুল কুরআন বিভাগ (Hifz)">হিফজুল কুরআন বিভাগ (Hifz)</option>
+                      </optgroup>
+                    </select>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -1154,22 +1226,23 @@ export default function AdminTour() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold">জার্সির সাইজ</Label>
-                  <Select value={offlineJersey} onValueChange={(val: JerseySize) => setOfflineJersey(val)}>
-                    <SelectTrigger className="text-xs h-9">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="S">S (৩৬")</SelectItem>
-                      <SelectItem value="M">M (৩৮")</SelectItem>
-                      <SelectItem value="L">L (৪০")</SelectItem>
-                      <SelectItem value="XL">XL (৪২")</SelectItem>
-                      <SelectItem value="XXL">XXL (৪৪")</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className={`grid gap-3 ${offlineBranch === "boys" ? "grid-cols-2" : "grid-cols-1"}`}>
+                {offlineBranch === "boys" && (
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold">টি-শার্ট সাইজ (ছেলে)</Label>
+                    <Select value={offlineJersey} onValueChange={(val: JerseySize) => setOfflineJersey(val)}>
+                      <SelectTrigger className="text-xs h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="20">সাইজ 20</SelectItem>
+                        <SelectItem value="22">সাইজ 22</SelectItem>
+                        <SelectItem value="24">সাইজ 24</SelectItem>
+                        <SelectItem value="26">সাইজ 26</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold">পেমেন্ট ধরন</Label>
@@ -1182,7 +1255,9 @@ export default function AdminTour() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="cash_office">নগদ অফিসে জমা</SelectItem>
-                      <SelectItem value="free_offer">নতুন ভর্তি (ফ্রি অফার)</SelectItem>
+                      {!offlineIsGuest && (
+                        <SelectItem value="free_offer">নতুন ভর্তি (ফ্রি অফার)</SelectItem>
+                      )}
                       <SelectItem value="bkash">বিকাশ / নগদ</SelectItem>
                     </SelectContent>
                   </Select>
@@ -1196,6 +1271,77 @@ export default function AdminTour() {
           </DialogContent>
         </Dialog>
       </div>
+      {/* MODAL 3: TOUR START DATE & SETTINGS */}
+      <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+        <DialogContent className="max-w-md rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-emerald-600" />
+              <span>সফর শুরুর তারিখ ও সময় সেট করুন</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              এখান থেকে সফরের তারিখ ও কাউন্টডাউন টাইমার পরিবর্তন করলে তা ল্যান্ডিং পেজ ও টিকিটে সাথে সাথে আপডেট হবে।
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveTourSettings(tourSettings);
+              toast.success("শিক্ষা সফরের তারিখ ও সেটিংস সংরক্ষিত হয়েছে!");
+              setIsSettingsOpen(false);
+            }}
+            className="space-y-4 pt-2"
+          >
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">কাউন্টডাউন শুরুর তারিখ ও সময় (Date & Time Picker) *</Label>
+              <Input
+                type="datetime-local"
+                required
+                value={(tourSettings.tourStartIso || "2026-12-28T08:00").slice(0, 16)}
+                onChange={(e) => setTourSettings({ ...tourSettings, tourStartIso: e.target.value })}
+                className="font-mono text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">প্রদর্শিত তারিখ (বাংলায়) *</Label>
+              <Input
+                required
+                value={tourSettings.tourDate}
+                onChange={(e) => setTourSettings({ ...tourSettings, tourDate: e.target.value })}
+                placeholder="e.g. ২৮ ডিসেম্বর ২০২৬, সোমবার"
+                className="text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">বাস ছাড়ার সময় (বাংলায়) *</Label>
+              <Input
+                required
+                value={tourSettings.departureTime}
+                onChange={(e) => setTourSettings({ ...tourSettings, departureTime: e.target.value })}
+                placeholder="e.g. সকাল ০৮:০০ টা"
+                className="text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">গন্তব্য (Destination)</Label>
+              <Input
+                value={tourSettings.destination}
+                onChange={(e) => setTourSettings({ ...tourSettings, destination: e.target.value })}
+                className="text-xs"
+              />
+            </div>
+
+            <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-5 rounded-xl">
+              তারিখ ও সেটিংস সংরক্ষণ করুন
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* View & Print Single Ticket Modal */}
       <Dialog open={!!viewTicket} onOpenChange={(open) => !open && setViewTicket(null)}>
         <DialogContent className="max-w-4xl p-4 sm:p-6 rounded-3xl bg-slate-900 border-border text-white overflow-hidden max-h-[95vh] flex flex-col justify-between">
