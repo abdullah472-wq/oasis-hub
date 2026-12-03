@@ -48,6 +48,8 @@ export const AdminLogin = () => {
       const message = err instanceof Error ? err.message : "লগইন ব্যর্থ হয়েছে। অনুগ্রহ করে ইমেইল ও পাসওয়ার্ড যাচাই করুন।";
       if (message.includes("Invalid login credentials") || message.includes("invalid_credentials")) {
         setError(t("ভুল ইমেইল বা পাসওয়ার্ড। অনুগ্রহ করে পুনরায় সঠিক তথ্য দিয়ে চেষ্টা করুন।", "Invalid email or password. Please try again."));
+      } else if (message.includes("Failed to fetch")) {
+        setError(t("সার্ভারের সাথে সংযোগ করা যাচ্ছে না বা এই অ্যাকাউন্টটি পাওয়া যায়নি। ইন্টারনেট সংযোগ ও সঠিক ইমেইল/পাসওয়ার্ড যাচাই করুন।", "Unable to reach authentication server. Please check your connection and credentials."));
       } else {
         setError(message);
       }
