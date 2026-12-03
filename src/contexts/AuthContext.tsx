@@ -2,6 +2,10 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { User as SupabaseUser, Session } from "@supabase/supabase-js";
 import { supabase, logAdminActivity } from "@/lib/supabase/client";
 import type { Profile, UserRole } from "@/types/cms";
+import {
+  getCachedAdminProfiles,
+  verifyLocalAdminCredentials,
+} from "@/lib/adminPermissions";
 
 interface AuthContextValue {
   session: Session | null;
@@ -25,27 +29,56 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = async (currentUser: SupabaseUser): Promise<Profile | null> => {
+    const cleanEmail = (currentUser.email || "").trim().toLowerCase();
+    const cachedMatch = getCachedAdminProfiles().find(
+      (p) => p.email.toLowerCase() === cleanEmail
+    );
+
     try {
-      const { data, error } = await supabase
+      // 1. Try lookup by user ID
+      const { data: byId, error: byIdError } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", currentUser.id)
         .maybeSingle();
 
-      if (error && error.code !== "PGRST116") {
-        console.error("Error fetching profile:", error);
+      if (byIdError && byIdError.code !== "PGRST116") {
+        console.error("Error fetching profile by id:", byIdError);
       }
 
-      if (data) {
-        return data as Profile;
+      if (byId) {
+        return byId as Profile;
       }
 
-      // If user is authenticated in Supabase but profile row not created yet, create it automatically
-      const fallbackRole: UserRole = "super_admin";
+      // 2. Try lookup by email (in case profile was pre-created in InviteAdminDialog)
+      if (cleanEmail) {
+        const { data: byEmail } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("email", cleanEmail)
+          .maybeSingle();
+
+        if (byEmail) {
+          return byEmail as Profile;
+        }
+      }
+
+      // 3. Create profile using cached/metadata role (default to editor unless master email)
+      const masterEmail = (import.meta.env.VITE_ADMIN_EMAIL || "abdullahalmamon472@gmail.com").trim().toLowerCase();
+      const metaRole = currentUser.user_metadata?.role as UserRole | undefined;
+      const fallbackRole: UserRole =
+        cachedMatch?.role ||
+        metaRole ||
+        (cleanEmail === masterEmail ? "super_admin" : "editor");
+
       const newProfile: Partial<Profile> = {
         id: currentUser.id,
-        email: currentUser.email || "",
-        full_name: currentUser.user_metadata?.full_name || currentUser.email?.split("@")[0] || "সুপার অ্যাডমিন",
+        email: cleanEmail,
+        full_name:
+          cachedMatch?.full_name ||
+          currentUser.user_metadata?.full_name ||
+          cleanEmail.split("@")[0] ||
+          "অ্যাডমিন",
         role: fallbackRole,
         avatar_url: currentUser.user_metadata?.avatar_url || null,
       };
@@ -57,12 +90,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         .single();
 
       if (insertError) {
-        console.error("Error creating auto-profile:", insertError);
+        console.warn("Error creating auto-profile, using fallback:", insertError);
         return {
           id: currentUser.id,
-          email: currentUser.email || "",
-          full_name: "অ্যাডমিন",
-          role: "super_admin",
+          email: cleanEmail,
+          full_name: newProfile.full_name || "অ্যাডমিন",
+          role: fallbackRole,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
@@ -70,8 +103,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       return inserted as Profile;
     } catch (err) {
-      console.error("Unexpected error fetching profile:", err);
-      return null;
+      console.warn("Unexpected error fetching profile, using fallback:", err);
+      return {
+        id: currentUser.id,
+        email: cleanEmail,
+        full_name: cachedMatch?.full_name || currentUser.user_metadata?.full_name || "অ্যাডমিন",
+        role: cachedMatch?.role || "editor",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
     }
   };
 
@@ -178,15 +218,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, []);
 
-  const createMasterAdminSession = (emailAddress: string) => {
+  const createLocalAdminSession = (
+    emailAddress: string,
+    fullName = "মুফতি আব্দুল্লাহ আল মামুন",
+    adminRole: UserRole = "super_admin",
+    adminId = "admin-abdullahalmamon472"
+  ) => {
     const cleanEmail = emailAddress.trim().toLowerCase() || "abdullahalmamon472@gmail.com";
-    const masterUser = {
-      id: "admin-abdullahalmamon472",
-      app_metadata: { provider: "supabase", role: "super_admin" },
-      user_metadata: { full_name: "মুফতি আব্দুল্লাহ আল মামুন" },
+    const localUser = {
+      id: adminId,
+      app_metadata: { provider: "supabase", role: adminRole },
+      user_metadata: { full_name: fullName, role: adminRole },
       aud: "authenticated",
       email: cleanEmail,
-      phone: "01312200043",
+      phone: "",
       created_at: new Date().toISOString(),
       confirmed_at: new Date().toISOString(),
       email_confirmed_at: new Date().toISOString(),
@@ -198,24 +243,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       factors: [],
     } as unknown as SupabaseUser;
 
-    const masterProfile: Profile = {
-      id: masterUser.id,
+    const localProfile: Profile = {
+      id: localUser.id,
       email: cleanEmail,
-      full_name: "মুফতি আব্দুল্লাহ আল মামুন",
-      role: "super_admin",
+      full_name: fullName,
+      role: adminRole,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
-    setUser(masterUser);
-    setProfile(masterProfile);
+    setUser(localUser);
+    setProfile(localProfile);
     setSession(null);
 
     try {
       if (typeof window !== "undefined") {
         window.localStorage.setItem(
           "oasis_master_admin_session",
-          JSON.stringify({ user: masterUser, profile: masterProfile })
+          JSON.stringify({ user: localUser, profile: localProfile })
         );
       }
     } catch {
@@ -232,8 +277,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     }).catch(() => {});
 
-    void logAdminActivity("LOGIN", "auth", `Admin logged in: ${cleanEmail}`);
-    return { user: masterUser, profile: masterProfile };
+    void logAdminActivity("LOGIN", "auth", `Admin logged in: ${cleanEmail} (${adminRole})`);
+    return { user: localUser, profile: localProfile };
   };
 
   const login = async (email: string, password: string) => {
@@ -249,9 +294,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       });
 
       if (error) {
-        // Fallback: If credentials match the authorized admin, log in directly as Super Admin
+        // Fallback 1: Master Admin credentials
         if (cleanEmail === masterEmail && cleanPassword === masterPassword) {
-          return createMasterAdminSession(cleanEmail);
+          return createLocalAdminSession(cleanEmail);
+        }
+        // Fallback 2: Locally created Admin / Editor credentials
+        const localMatch = verifyLocalAdminCredentials(cleanEmail, cleanPassword);
+        if (localMatch) {
+          return createLocalAdminSession(
+            localMatch.email,
+            localMatch.full_name,
+            localMatch.role,
+            localMatch.id
+          );
         }
         throw error;
       }
@@ -263,8 +318,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const userProfile = (await fetchProfile(data.user)) || {
         id: data.user.id,
         email: data.user.email || cleanEmail,
-        full_name: "মুফতি আব্দুল্লাহ আল মামুন",
-        role: "super_admin" as UserRole,
+        full_name: "অ্যাডমিন",
+        role: (cleanEmail === masterEmail ? "super_admin" : "editor") as UserRole,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
@@ -282,7 +337,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return { user: data.user, profile: userProfile };
     } catch (err) {
       if (cleanEmail === masterEmail && cleanPassword === masterPassword) {
-        return createMasterAdminSession(cleanEmail);
+        return createLocalAdminSession(cleanEmail);
+      }
+      const localMatch = verifyLocalAdminCredentials(cleanEmail, cleanPassword);
+      if (localMatch) {
+        return createLocalAdminSession(
+          localMatch.email,
+          localMatch.full_name,
+          localMatch.role,
+          localMatch.id
+        );
       }
       throw err;
     }

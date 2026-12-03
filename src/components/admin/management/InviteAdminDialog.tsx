@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Loader2, UserPlus, ShieldCheck, Mail, User } from "lucide-react";
+import { Loader2, UserPlus, Mail, User, Lock, Eye, EyeOff, Copy, Check, KeyRound } from "lucide-react";
 import { toast } from "sonner";
-import { supabase, logAdminActivity } from "@/lib/supabase/client";
+import { supabase, createEphemeralSupabaseClient, logAdminActivity } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { UserRole } from "@/types/cms";
 import {
@@ -9,6 +9,7 @@ import {
   saveAdminAllowedPaths,
   getCachedAdminProfiles,
   upsertCachedAdminProfile,
+  saveLocalAdminCredentials,
 } from "@/lib/adminPermissions";
 import {
   Dialog,
@@ -42,9 +43,18 @@ export const InviteAdminDialog = ({
 }: InviteAdminDialogProps) => {
   const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    full_name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  } | null>(null);
+  const [copiedCreds, setCopiedCreds] = useState(false);
   const [formData, setFormData] = useState({
     full_name: "",
     email: "",
+    password: "",
     role: "editor" as UserRole,
   });
   const [selectedPaths, setSelectedPaths] = useState<string[]>([
@@ -54,11 +64,23 @@ export const InviteAdminDialog = ({
     "/admin/admissions",
   ]);
 
+  const handleClose = () => {
+    setCreatedCredentials(null);
+    setCopiedCreds(false);
+    setFormData({ full_name: "", email: "", password: "", role: "editor" });
+    onClose();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.full_name.trim() || !formData.email.trim()) {
-      toast.error(t("সকল ফিল্ড পূরণ করুন", "Please fill in all fields"));
+    if (!formData.full_name.trim() || !formData.email.trim() || !formData.password.trim()) {
+      toast.error(t("নাম, ইমেইল ও পাসওয়ার্ড সবগুলো ফিল্ড পূরণ করুন", "Please fill in name, email and password"));
+      return;
+    }
+
+    if (formData.password.trim().length < 6) {
+      toast.error(t("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে", "Password must be at least 6 characters"));
       return;
     }
 
@@ -90,8 +112,31 @@ export const InviteAdminDialog = ({
         // Offline fallback
       }
 
-      // Check if user is registered in auth or insert pre-assigned profile
-      const newId = crypto.randomUUID();
+      const cleanPassword = formData.password.trim();
+      let newId: string = crypto.randomUUID();
+
+      // 1. Try creating real Supabase Auth user using ephemeral client (keeps current Super Admin logged in)
+      try {
+        const ephemeral = createEphemeralSupabaseClient();
+        const { data: signUpData, error: signUpError } = await ephemeral.auth.signUp({
+          email: normalizedEmail,
+          password: cleanPassword,
+          options: {
+            data: {
+              full_name: formData.full_name.trim(),
+              role: formData.role,
+            },
+          },
+        });
+        if (!signUpError && signUpData?.user?.id) {
+          newId = signUpData.user.id;
+        } else if (signUpError) {
+          console.warn("Supabase signUp note (using local instant auth):", signUpError.message);
+        }
+      } catch (err) {
+        console.warn("Supabase signUp unreachable, using local instant auth:", err);
+      }
+
       const nowIso = new Date().toISOString();
       const newProfile = {
         id: newId,
@@ -103,7 +148,7 @@ export const InviteAdminDialog = ({
       };
 
       try {
-        const { error } = await supabase.from("profiles").insert([newProfile]);
+        const { error } = await supabase.from("profiles").upsert([newProfile]);
         if (error) {
           console.warn("Profile insert note:", error);
         }
@@ -112,26 +157,38 @@ export const InviteAdminDialog = ({
       }
 
       upsertCachedAdminProfile(newProfile);
+      saveLocalAdminCredentials({
+        id: newId,
+        email: normalizedEmail,
+        password: cleanPassword,
+        full_name: formData.full_name.trim(),
+        role: formData.role,
+      });
 
       if (formData.role === "editor") {
-        saveAdminAllowedPaths(formData.email, selectedPaths);
+        saveAdminAllowedPaths(normalizedEmail, selectedPaths);
       }
 
       await logAdminActivity(
         "CREATE",
         "profiles",
-        `নতুন অ্যাডমিন প্রোফাইল নথিভুক্ত: ${formData.full_name} (${formData.email}) - Role: ${formData.role}`
+        `নতুন অ্যাডমিন তৈরি: ${formData.full_name} (${normalizedEmail}) - Role: ${formData.role}`
       );
 
       toast.success(
         t(
-          "অ্যাডমিন তালিকাভুক্ত হয়েছে! ইউজার Supabase Auth-এ সাইনআপ করলে স্বয়ংক্রিয়ভাবে পারমিশন পেয়ে যাবেন।",
-          "Admin profile registered! The user will have full permissions once authenticated."
+          "নতুন অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে! এখনই লগইন করতে পারবেন।",
+          "New admin account created! Ready for instant login."
         )
       );
 
       onSuccess();
-      onClose();
+      setCreatedCredentials({
+        full_name: formData.full_name.trim(),
+        email: normalizedEmail,
+        password: cleanPassword,
+        role: formData.role,
+      });
     } catch (err: any) {
       console.error("Error creating admin:", err);
       toast.error(err.message || t("অ্যাডমিন যোগ করতে সমস্যা হয়েছে", "Failed to add admin"));
@@ -141,21 +198,82 @@ export const InviteAdminDialog = ({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl font-bold">
             <UserPlus className="h-5 w-5 text-primary" />
-            {t("নতুন অ্যাডমিন নথিভুক্ত করুন", "Register New Admin")}
+            {createdCredentials
+              ? t("অ্যাডমিন অ্যাকাউন্ট প্রস্তুত!", "Admin Account Ready!")
+              : t("নতুন অ্যাডমিন তৈরি করুন", "Create New Admin")}
           </DialogTitle>
           <DialogDescription>
-            {t(
-              "নতুন টিম মেম্বারকে এডিটর বা সুপার অ্যাডমিন হিসেবে অনুমতি প্রদান করুন",
-              "Grant Editor or Super Admin permissions to team members"
-            )}
+            {createdCredentials
+              ? t(
+                  "নিচের লগইন লিংক, ইমেইল ও পাসওয়ার্ড নতুন অ্যাডমিনকে পাঠিয়ে দিন।",
+                  "Share the login link, email, and password below with the new admin."
+                )
+              : t(
+                  "নতুন টিম মেম্বারকে ইমেইল, পাসওয়ার্ড ও পেজ পারমিশন প্রদান করুন",
+                  "Set email, password, role, and page permissions for the new team member"
+                )}
           </DialogDescription>
         </DialogHeader>
 
+        {createdCredentials ? (
+          <div className="space-y-4 py-2">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2 text-xs text-slate-800">
+              <div>
+                <span className="text-slate-500">নাম:</span>{" "}
+                <strong>{createdCredentials.full_name}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500">লগইন লিংক:</span>{" "}
+                <strong className="font-mono text-emerald-700">
+                  {typeof window !== "undefined" ? `${window.location.origin}/admin/login` : "/admin/login"}
+                </strong>
+              </div>
+              <div>
+                <span className="text-slate-500">ইমেইল:</span>{" "}
+                <strong className="font-mono">{createdCredentials.email}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500">পাসওয়ার্ড:</span>{" "}
+                <strong className="font-mono text-rose-700">{createdCredentials.password}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500">রোল:</span>{" "}
+                <strong className="uppercase">{createdCredentials.role}</strong>
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                className="flex-1 gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={() => {
+                  const loginUrl =
+                    typeof window !== "undefined" ? `${window.location.origin}/admin/login` : "/admin/login";
+                  const msg =
+                    `*আননূর মাদরাসা অ্যাডমিন প্যানেল লগইন তথ্য*\n` +
+                    `নাম: ${createdCredentials.full_name}\n` +
+                    `লগইন লিংক: ${loginUrl}\n` +
+                    `ইমেইল: ${createdCredentials.email}\n` +
+                    `পাসওয়ার্ড: ${createdCredentials.password}`;
+                  navigator.clipboard.writeText(msg);
+                  setCopiedCreds(true);
+                  toast.success("লগইন লিংক ও পাসওয়ার্ড কপি করা হয়েছে!");
+                }}
+              >
+                {copiedCreds ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                <span>{copiedCreds ? "কপি হয়েছে!" : "লগইন তথ্য কপি করুন"}</span>
+              </Button>
+              <Button type="button" variant="outline" onClick={handleClose}>
+                বন্ধ করুন
+              </Button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           {/* Full Name */}
           <div className="space-y-1.5">
@@ -191,6 +309,48 @@ export const InviteAdminDialog = ({
                 className="pl-9"
                 required
               />
+            </div>
+          </div>
+
+          {/* Password */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="admin_password" className="font-semibold">
+                {t("লগইন পাসওয়ার্ড *", "Login Password *")}
+              </Label>
+              <button
+                type="button"
+                onClick={() =>
+                  setFormData({
+                    ...formData,
+                    password: `Annoor@${Math.floor(1000 + Math.random() * 9000)}`,
+                  })
+                }
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+              >
+                <KeyRound className="h-3 w-3" />
+                <span>{t("অটো পাসওয়ার্ড", "Auto Generate")}</span>
+              </button>
+            </div>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="admin_password"
+                type={showPassword ? "text" : "password"}
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder={t("কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড", "Minimum 6 characters")}
+                className="pl-9 pr-9 font-mono"
+                minLength={6}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
           </div>
 
@@ -265,15 +425,16 @@ export const InviteAdminDialog = ({
           )}
 
           <DialogFooter className="gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
+            <Button type="button" variant="outline" onClick={handleClose} disabled={loading}>
               {t("বাতিল", "Cancel")}
             </Button>
             <Button type="submit" disabled={loading} className="gap-2 bg-primary">
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {t("নথিভুক্ত করুন", "Register Admin")}
+              {t("অ্যাকাউন্ট তৈরি করুন", "Create Admin")}
             </Button>
           </DialogFooter>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );

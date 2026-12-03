@@ -245,3 +245,65 @@ export function upsertCachedAdminProfile(profile: CachedAdminProfile): CachedAdm
   window.dispatchEvent(new CustomEvent("admin_profiles_updated"));
   return updated;
 }
+
+// ================= LOCAL ADMIN CREDENTIALS (OFFLINE & INSTANT LOGIN) =================
+const LOCAL_ADMIN_CREDS_KEY = "annoor_local_admin_creds_v1";
+
+export interface LocalAdminCredential {
+  id: string;
+  email: string;
+  password: string;
+  full_name: string;
+  role: "super_admin" | "editor";
+}
+
+function getAllLocalAdminCredentials(): LocalAdminCredential[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_ADMIN_CREDS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalAdminCredentials(cred: LocalAdminCredential): void {
+  if (typeof window === "undefined") return;
+  const current = getAllLocalAdminCredentials();
+  const cleanEmail = cred.email.trim().toLowerCase();
+  const filtered = current.filter((c) => c.email.toLowerCase() !== cleanEmail);
+  filtered.push({ ...cred, email: cleanEmail });
+  localStorage.setItem(LOCAL_ADMIN_CREDS_KEY, JSON.stringify(filtered));
+}
+
+export function updateLocalAdminRole(email: string, role: "super_admin" | "editor"): void {
+  if (typeof window === "undefined") return;
+  const current = getAllLocalAdminCredentials();
+  const cleanEmail = email.trim().toLowerCase();
+  const updated = current.map((c) =>
+    c.email.toLowerCase() === cleanEmail ? { ...c, role } : c
+  );
+  localStorage.setItem(LOCAL_ADMIN_CREDS_KEY, JSON.stringify(updated));
+}
+
+export function verifyLocalAdminCredentials(
+  email: string,
+  password: string
+): LocalAdminCredential | null {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanPass = password.trim();
+  const list = getAllLocalAdminCredentials();
+  const match = list.find(
+    (c) => c.email.toLowerCase() === cleanEmail && c.password === cleanPass
+  );
+  if (!match) return null;
+  // Sync latest role from cached profiles if changed
+  const cachedProfiles = getCachedAdminProfiles();
+  const profileMatch = cachedProfiles.find(
+    (p) => p.email.toLowerCase() === cleanEmail
+  );
+  return profileMatch
+    ? { ...match, role: profileMatch.role, full_name: profileMatch.full_name }
+    : match;
+}

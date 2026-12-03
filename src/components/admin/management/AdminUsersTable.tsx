@@ -19,6 +19,7 @@ import {
   getCachedAdminProfiles,
   saveAdminProfilesToCache,
   upsertCachedAdminProfile,
+  updateLocalAdminRole,
 } from "@/lib/adminPermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,6 +122,7 @@ export const AdminUsersTable = () => {
         role: newRole,
         updated_at: new Date().toISOString(),
       });
+      updateLocalAdminRole(profile.email, newRole);
 
       await logAdminActivity(
         "UPDATE",

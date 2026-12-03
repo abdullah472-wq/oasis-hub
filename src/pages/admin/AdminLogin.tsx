@@ -5,12 +5,13 @@ import { Lock, Mail, Loader2, ArrowLeft, Shield, Eye, EyeOff, Sparkles } from "l
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSiteSettings } from "@/lib/siteSettings";
+import { getAdminAllowedPaths } from "@/lib/adminPermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const AdminLogin = () => {
-  const { user, login } = useAuth();
+  const { user, profile, login } = useAuth();
   const { t } = useLanguage();
   const { settings } = useSiteSettings();
   const navigate = useNavigate();
@@ -21,11 +22,16 @@ export const AdminLogin = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const getDefaultAdminRoute = (userEmail?: string | null, userRole?: string | null) => {
+    const allowed = getAdminAllowedPaths(userEmail, userRole);
+    return allowed.includes("/admin/dashboard") ? "/admin/dashboard" : allowed[0] || "/admin/dashboard";
+  };
+
   useEffect(() => {
     if (user) {
-      navigate("/admin/dashboard", { replace: true });
+      navigate(getDefaultAdminRoute(profile?.email || user.email, profile?.role), { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, profile, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,8 +41,8 @@ export const AdminLogin = () => {
     setError(null);
 
     try {
-      await login(email, password);
-      navigate("/admin/dashboard", { replace: true });
+      const res = await login(email, password);
+      navigate(getDefaultAdminRoute(res.profile?.email || email, res.profile?.role), { replace: true });
     } catch (err: unknown) {
       console.error("Login failed:", err);
       const message = err instanceof Error ? err.message : "লগইন ব্যর্থ হয়েছে। অনুগ্রহ করে ইমেইল ও পাসওয়ার্ড যাচাই করুন।";

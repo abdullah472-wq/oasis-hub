@@ -16,6 +16,15 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 });
 
+export const createEphemeralSupabaseClient = () =>
+  createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+
 /**
  * Upload a file with resilient multi-tier fallback:
  * 1. Supabase Storage (primary cloud storage bucket)
