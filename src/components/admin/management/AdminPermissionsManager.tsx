@@ -11,6 +11,8 @@ import {
   saveAdminAllowedPaths,
   getCachedAdminProfiles,
   saveAdminProfilesToCache,
+  upsertCachedAdminProfile,
+  updateLocalAdminRole,
 } from "@/lib/adminPermissions";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -185,11 +187,45 @@ export const AdminPermissionsManager = () => {
         </div>
 
         {selectedProfile?.role === "super_admin" && (
-          <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs">
-            <Lock className="h-4 w-4 text-purple-600 shrink-0" />
-            <span>
-              <strong>{selectedProfile.full_name}</strong> একজন <strong>Super Admin</strong> — তার জন্য সকল {ADMIN_PERMISSION_MODULES.length}টি মডিউল (শিক্ষা সফর ২০২৬ সহ) স্বয়ংক্রিয়ভাবে সক্রিয় রয়েছে।
-            </span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-xs">
+            <div className="flex items-center gap-2.5">
+              <Lock className="h-4 w-4 text-purple-600 shrink-0" />
+              <span>
+                <strong>{selectedProfile.full_name}</strong> একজন <strong>Super Admin</strong> — তার জন্য সকল {ADMIN_PERMISSION_MODULES.length}টি মডিউল স্বয়ংক্রিয়ভাবে সক্রিয় রয়েছে।
+              </span>
+            </div>
+            {selectedProfile.email.toLowerCase() !== "abdullahalmamon472@gmail.com" &&
+              currentProfile?.email.toLowerCase() !== selectedProfile.email.toLowerCase() && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="bg-white border-purple-300 text-purple-800 hover:bg-purple-100 text-xs shrink-0"
+                  onClick={async () => {
+                    try {
+                      await supabase
+                        .from("profiles")
+                        .update({ role: "editor", updated_at: new Date().toISOString() })
+                        .eq("id", selectedProfile.id);
+                    } catch {
+                      // cache fallback
+                    }
+                    upsertCachedAdminProfile({
+                      ...selectedProfile,
+                      role: "editor",
+                      updated_at: new Date().toISOString(),
+                    });
+                    updateLocalAdminRole(selectedProfile.email, "editor");
+                    setProfiles((prev) =>
+                      prev.map((p) =>
+                        p.email === selectedProfile.email ? { ...p, role: "editor" } : p
+                      )
+                    );
+                    toast.success(`"${selectedProfile.full_name}"-কে এডিটর রোলে পরিবর্তন করা হয়েছে! এখন পছন্দের পেজ সিলেক্ট করে সেভ করুন।`);
+                  }}
+                >
+                  এডিটর বানিয়ে পারমিশন সেট করুন
+                </Button>
+              )}
           </div>
         )}
 

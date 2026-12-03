@@ -8,6 +8,7 @@ import {
   Mail,
   Calendar,
   Lock,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase, logAdminActivity } from "@/lib/supabase/client";
@@ -20,6 +21,7 @@ import {
   saveAdminProfilesToCache,
   upsertCachedAdminProfile,
   updateLocalAdminRole,
+  deleteCachedAdminProfile,
 } from "@/lib/adminPermissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,6 +64,7 @@ export const AdminUsersTable = () => {
 
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [roleChangeTarget, setRoleChangeTarget] = useState<{ profile: Profile; newRole: UserRole } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Profile | null>(null);
 
   const isCurrentSuperAdmin = currentAdminProfile?.role === "super_admin";
 
@@ -144,6 +147,42 @@ export const AdminUsersTable = () => {
     } catch (err: any) {
       console.error("Error changing role:", err);
       toast.error(t("রোল পরিবর্তন করতে সমস্যা হয়েছে", "Failed to change role"));
+    }
+  };
+
+  const handleConfirmDeleteAdmin = async () => {
+    if (!deleteTarget) return;
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .delete()
+        .eq("id", deleteTarget.id);
+
+      if (error) {
+        console.warn("Supabase delete profile note, removing from cache:", error);
+      }
+
+      deleteCachedAdminProfile(deleteTarget.email, deleteTarget.id);
+      setProfiles((prev) =>
+        prev.filter((p) => p.id !== deleteTarget.id && p.email.toLowerCase() !== deleteTarget.email.toLowerCase())
+      );
+
+      await logAdminActivity(
+        "DELETE",
+        "profiles",
+        `অ্যাডমিন মুছে ফেলা হয়েছে: "${deleteTarget.full_name}" (${deleteTarget.email})`
+      );
+
+      toast.success(
+        t(
+          `"${deleteTarget.full_name}"-কে অ্যাডমিন তালিকা থেকে মুছে ফেলা হয়েছে`,
+          `Admin "${deleteTarget.full_name}" removed successfully`
+        )
+      );
+      setDeleteTarget(null);
+    } catch (err: any) {
+      console.error("Error deleting admin:", err);
+      toast.error(t("অ্যাডমিন মুছে ফেলতে সমস্যা হয়েছে", "Failed to delete admin"));
     }
   };
 
@@ -362,22 +401,36 @@ export const AdminUsersTable = () => {
 
                     <TableCell className="text-right">
                       {isCurrentSuperAdmin && !isSelf ? (
-                        <Select
-                          value={p.role}
-                          onValueChange={(val: UserRole) => {
-                            if (val !== p.role) {
-                              setRoleChangeTarget({ profile: p, newRole: val });
-                            }
-                          }}
-                        >
-                          <SelectTrigger className="h-8 w-[130px] ml-auto text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="editor">{t("এডিটর", "Editor")}</SelectItem>
-                            <SelectItem value="super_admin">{t("সুপার অ্যাডমিন", "Super Admin")}</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <div className="flex items-center justify-end gap-2">
+                          <Select
+                            value={p.role}
+                            onValueChange={(val: UserRole) => {
+                              if (val !== p.role) {
+                                setRoleChangeTarget({ profile: p, newRole: val });
+                              }
+                            }}
+                          >
+                            <SelectTrigger className="h-8 w-[125px] text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="editor">{t("এডিটর", "Editor")}</SelectItem>
+                              <SelectItem value="super_admin">{t("সুপার অ্যাডমিন", "Super Admin")}</SelectItem>
+                            </SelectContent>
+                          </Select>
+
+                          {p.email.toLowerCase() !== "abdullahalmamon472@gmail.com" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setDeleteTarget(p)}
+                              className="h-8 w-8 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              title={t("অ্যাডমিন মুছে ফেলুন", "Delete Admin")}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-xs text-muted-foreground italic flex items-center justify-end gap-1">
                           <Lock className="h-3 w-3" />
@@ -424,6 +477,35 @@ export const AdminUsersTable = () => {
               className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {t("হ্যাঁ, পরিবর্তন করুন", "Yes, Change Role")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Admin Confirmation */}
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("অ্যাডমিন অ্যাকাউন্ট মুছে ফেলতে চান?", "Delete Admin Account?")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(
+                `"${deleteTarget?.full_name}" (${deleteTarget?.email})-কে অ্যাডমিন তালিকা থেকে মুছে ফেলা হবে। তিনি আর অ্যাডমিন প্যানেলে প্রবেশ করতে পারবেন না।`,
+                `Are you sure you want to remove "${deleteTarget?.full_name}" (${deleteTarget?.email}) from admin access?`
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("বাতিল", "Cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteAdmin}
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+            >
+              {t("হ্যাঁ, মুছে ফেলুন", "Yes, Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

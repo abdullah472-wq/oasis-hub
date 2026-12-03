@@ -307,3 +307,29 @@ export function verifyLocalAdminCredentials(
     ? { ...match, role: profileMatch.role, full_name: profileMatch.full_name }
     : match;
 }
+
+export function deleteCachedAdminProfile(email: string, id?: string): CachedAdminProfile[] {
+  const cleanEmail = email.trim().toLowerCase();
+  const current = getCachedAdminProfiles();
+  const updated = current.filter(
+    (p) => p.email.toLowerCase() !== cleanEmail && (!id || p.id !== id)
+  );
+  saveAdminProfilesToCache(updated);
+
+  if (typeof window !== "undefined") {
+    // Remove local credentials
+    const creds = getAllLocalAdminCredentials().filter(
+      (c) => c.email.toLowerCase() !== cleanEmail
+    );
+    localStorage.setItem(LOCAL_ADMIN_CREDS_KEY, JSON.stringify(creds));
+
+    // Remove module permissions
+    const permMap = getAllAdminPermissionsMap();
+    delete permMap[cleanEmail];
+    localStorage.setItem(PERMISSIONS_STORAGE_KEY, JSON.stringify(permMap));
+    window.dispatchEvent(new CustomEvent("admin_profiles_updated"));
+    window.dispatchEvent(new CustomEvent("admin_permissions_updated"));
+  }
+
+  return updated;
+}
