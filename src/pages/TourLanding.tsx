@@ -49,6 +49,7 @@ import {
   getTourRegistrations,
   generateBusSeatMatrix,
   registerStudentForTour,
+  syncTourDataFromCloud,
   TourStats,
   calculateTourStats,
 } from "@/lib/tourService";
@@ -104,14 +105,22 @@ export default function TourLanding() {
 
   useEffect(() => {
     loadData();
+    void syncTourDataFromCloud();
+
     const handleSettingsUpdate = () => setSettings(getTourSettings());
+    const handleFocus = () => void syncTourDataFromCloud();
+    const pollInterval = setInterval(() => void syncTourDataFromCloud(), 10000);
+
     window.addEventListener("tour_buses_updated", loadData);
     window.addEventListener("tour_registrations_updated", loadData);
     window.addEventListener("tour_settings_updated", handleSettingsUpdate);
+    window.addEventListener("focus", handleFocus);
     return () => {
+      clearInterval(pollInterval);
       window.removeEventListener("tour_buses_updated", loadData);
       window.removeEventListener("tour_registrations_updated", loadData);
       window.removeEventListener("tour_settings_updated", handleSettingsUpdate);
+      window.removeEventListener("focus", handleFocus);
     };
   }, []);
 

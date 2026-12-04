@@ -64,6 +64,7 @@ import {
   updateRegistrationStatus,
   deleteTourRegistration,
   generateBusSeatMatrix,
+  syncTourDataFromCloud,
 } from "@/lib/tourService";
 import type {
   TourBus,
@@ -123,11 +124,18 @@ export default function AdminTour() {
 
   useEffect(() => {
     loadData();
+    void syncTourDataFromCloud();
+    const handleFocus = () => void syncTourDataFromCloud();
+    const pollInterval = setInterval(() => void syncTourDataFromCloud(), 10000);
+
     window.addEventListener("tour_buses_updated", loadData);
     window.addEventListener("tour_registrations_updated", loadData);
+    window.addEventListener("focus", handleFocus);
     return () => {
+      clearInterval(pollInterval);
       window.removeEventListener("tour_buses_updated", loadData);
       window.removeEventListener("tour_registrations_updated", loadData);
+      window.removeEventListener("focus", handleFocus);
     };
   }, []);
 

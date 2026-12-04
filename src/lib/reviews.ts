@@ -246,7 +246,9 @@ export const getApprovedReviews = async (): Promise<Review[]> => {
       .order("created_at", { ascending: false });
 
     if (!error && data) {
-      supabaseReviews = data.map((row: any) => {
+      supabaseReviews = data
+        .filter((row: any) => !String(row.relation_title_bn || "").startsWith("__TOUR_"))
+        .map((row: any) => {
         const parsed = parsePlatformAndRelation(row.relation_title_en, row.relation_title_bn);
         return {
           id: row.id,
@@ -282,7 +284,9 @@ export const getAllReviews = async (): Promise<Review[]> => {
       .order("created_at", { ascending: false });
 
     if (!error && data) {
-      supabaseReviews = data.map((row: any) => {
+      supabaseReviews = data
+        .filter((row: any) => !String(row.relation_title_bn || "").startsWith("__TOUR_"))
+        .map((row: any) => {
         const parsed = parsePlatformAndRelation(row.relation_title_en, row.relation_title_bn);
         return {
           id: row.id,

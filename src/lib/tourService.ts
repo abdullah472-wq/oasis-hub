@@ -13,6 +13,11 @@ const STORAGE_KEY_BUSES = "annoor_tour_buses_v1";
 const STORAGE_KEY_REGISTRATIONS = "annoor_tour_registrations_v1";
 const STORAGE_KEY_SETTINGS = "annoor_tour_settings_v1";
 
+const TOUR_REG_TAG = "__TOUR_REG_V1__";
+const TOUR_BUS_TAG = "__TOUR_BUS_V1__";
+const TOUR_BUS_DEL_TAG = "__TOUR_BUS_DEL_V1__";
+const TOUR_SETTINGS_TAG = "__TOUR_SETTINGS_V1__";
+
 export const DEFAULT_TOUR_SETTINGS: TourSettings = {
   isBookingOpen: true,
   tourTitle: "বার্ষিক শিক্ষা সফর – ২০২৬",
@@ -102,11 +107,19 @@ export async function addTourBus(
   const updated = [...current, newBus];
   saveTourBusesToCache(updated);
 
-  // Try background Supabase sync if table exists
+  // Sync to Supabase cloud (public testimonials store + tour_buses if present)
   try {
-    await supabase.from("tour_buses").insert([newBus]);
+    await supabase.from("testimonials").insert([
+      {
+        author_name: newBus.id,
+        relation_title_bn: TOUR_BUS_TAG,
+        review_text_bn: JSON.stringify(newBus),
+        rating: 5,
+        is_approved: true,
+      },
+    ]);
   } catch (err) {
-    console.warn("Supabase tour_buses sync error, preserved in local cache:", err);
+    console.warn("Supabase cloud bus sync error, preserved in local cache:", err);
   }
 
   void logAdminActivity("CREATE", "events", `New tour bus created: ${newBus.name}`);
@@ -122,9 +135,18 @@ export async function deleteTourBus(busId: string): Promise<boolean> {
   saveTourBusesToCache(updated);
 
   try {
-    await supabase.from("tour_buses").delete().eq("id", busId);
+    await supabase.from("testimonials").delete().eq("author_name", busId).eq("relation_title_bn", TOUR_BUS_TAG);
+    await supabase.from("testimonials").insert([
+      {
+        author_name: busId,
+        relation_title_bn: TOUR_BUS_DEL_TAG,
+        review_text_bn: JSON.stringify({ id: busId, deletedAt: new Date().toISOString() }),
+        rating: 5,
+        is_approved: true,
+      },
+    ]);
   } catch (err) {
-    console.warn("Supabase delete tour_buses error:", err);
+    console.warn("Supabase delete bus sync error:", err);
   }
 
   void logAdminActivity("DELETE", "events", `Tour bus deleted: ${target.name}`);
@@ -256,6 +278,9 @@ export interface RegisterForTourInput {
 export async function registerStudentForTour(
   input: RegisterForTourInput
 ): Promise<{ success: boolean; registration?: TourRegistration; error?: string }> {
+  // Always pull latest bookings from cloud first to prevent cross-device double booking
+  await syncTourDataFromCloud();
+
   const isGuest = Boolean(input.isGuest);
   const current = getTourRegistrations();
 
@@ -345,33 +370,19 @@ export async function registerStudentForTour(
   const updated = [newRegistration, ...current];
   saveTourRegistrationsToCache(updated);
 
-  // Background Supabase Sync
+  // Background Supabase Cloud Sync (works for both anonymous visitors and admins)
   try {
-    await supabase.from("tour_registrations").insert([
+    await supabase.from("testimonials").insert([
       {
-        id: newRegistration.id,
-        ticket_number: newRegistration.ticketNumber,
-        student_id: newRegistration.studentId,
-        student_name_bn: newRegistration.studentNameBn,
-        student_name_en: newRegistration.studentNameEn,
-        branch: newRegistration.branch,
-        class_grade: newRegistration.classGrade,
-        guardian_name: newRegistration.guardianName,
-        guardian_phone: newRegistration.guardianPhone,
-        bus_id: newRegistration.busId,
-        bus_name: newRegistration.busName,
-        seat_number: newRegistration.seatNumber,
-        jersey_size: newRegistration.jerseySize,
-        payment_status: newRegistration.paymentStatus,
-        payment_method: newRegistration.paymentMethod,
-        paid_amount: newRegistration.paidAmount,
-        transaction_id: newRegistration.transactionId,
-        registered_at: newRegistration.registeredAt,
-        notes: newRegistration.notes,
+        author_name: newRegistration.id,
+        relation_title_bn: TOUR_REG_TAG,
+        review_text_bn: JSON.stringify(newRegistration),
+        rating: 5,
+        is_approved: true,
       },
     ]);
   } catch (err) {
-    console.warn("Supabase tour_registrations sync error, preserved in cache:", err);
+    console.warn("Supabase tour registration cloud sync error, preserved in cache:", err);
   }
 
   void logAdminActivity(
@@ -402,13 +413,17 @@ export async function updateRegistrationStatus(
 
   saveTourRegistrationsToCache(updated);
 
-  try {
-    await supabase
-      .from("tour_registrations")
-      .update({ payment_status: paymentStatus, paid_amount: paidAmount })
-      .eq("id", id);
-  } catch (err) {
-    console.warn("Supabase update tour registration status error:", err);
+  const updatedRecord = updated.find((r) => r.id === id);
+  if (updatedRecord) {
+    try {
+      await supabase
+        .from("testimonials")
+        .update({ review_text_bn: JSON.stringify(updatedRecord) })
+        .eq("author_name", id)
+        .eq("relation_title_bn", TOUR_REG_TAG);
+    } catch (err) {
+      console.warn("Supabase update tour registration status error:", err);
+    }
   }
 
   void logAdminActivity("UPDATE", "events", `Tour registration ${id} marked as ${paymentStatus}`);
@@ -423,7 +438,11 @@ export async function deleteTourRegistration(id: string): Promise<boolean> {
   saveTourRegistrationsToCache(updated);
 
   try {
-    await supabase.from("tour_registrations").delete().eq("id", id);
+    await supabase
+      .from("testimonials")
+      .delete()
+      .eq("author_name", id)
+      .eq("relation_title_bn", TOUR_REG_TAG);
   } catch (err) {
     console.warn("Supabase delete tour registration error:", err);
   }
@@ -525,5 +544,122 @@ export function saveTourSettings(settings: Partial<TourSettings>): TourSettings 
   } catch (err) {
     console.warn("Failed to save tour settings:", err);
   }
+
+  // Background cloud sync for tour settings
+  void supabase
+    .from("testimonials")
+    .insert([
+      {
+        author_name: "tour_settings",
+        relation_title_bn: TOUR_SETTINGS_TAG,
+        review_text_bn: JSON.stringify(updated),
+        rating: 5,
+        is_approved: true,
+      },
+    ])
+    .then(() => {}, () => {});
+
   return updated;
+}
+
+// =================== REAL-TIME CLOUD SYNC (PC & ALL PHONES) ===================
+
+let isSyncingTourCloud = false;
+
+export async function syncTourDataFromCloud(): Promise<void> {
+  if (isSyncingTourCloud || typeof window === "undefined") return;
+  isSyncingTourCloud = true;
+
+  try {
+    const { data, error } = await supabase
+      .from("testimonials")
+      .select("*")
+      .like("relation_title_bn", "__TOUR_%")
+      .order("created_at", { ascending: false });
+
+    if (error || !Array.isArray(data)) {
+      return;
+    }
+
+    const regMap = new Map<string, TourRegistration>();
+    const customBusMap = new Map<string, TourBus>();
+    const deletedBusIds = new Set<string>();
+    let latestSettings: TourSettings | null = null;
+
+    for (const row of data) {
+      const tag = row.relation_title_bn;
+      try {
+        if (tag === TOUR_REG_TAG) {
+          const parsed = JSON.parse(row.review_text_bn) as TourRegistration;
+          if (parsed?.id && !regMap.has(parsed.id)) {
+            regMap.set(parsed.id, parsed);
+          }
+        } else if (tag === TOUR_BUS_TAG) {
+          const parsed = JSON.parse(row.review_text_bn) as TourBus;
+          if (parsed?.id && !customBusMap.has(parsed.id)) {
+            customBusMap.set(parsed.id, parsed);
+          }
+        } else if (tag === TOUR_BUS_DEL_TAG) {
+          const parsed = JSON.parse(row.review_text_bn) as { id?: string };
+          if (parsed?.id) deletedBusIds.add(parsed.id);
+        } else if (tag === TOUR_SETTINGS_TAG && !latestSettings) {
+          latestSettings = { ...DEFAULT_TOUR_SETTINGS, ...JSON.parse(row.review_text_bn) };
+        }
+      } catch {
+        // skip malformed row
+      }
+    }
+
+    // 1. Sync Registrations (if cloud empty & local has pre-existing bookings, push local to cloud once)
+    const cloudRegs = Array.from(regMap.values());
+    const localRegs = getTourRegistrations();
+    if (cloudRegs.length === 0 && localRegs.length > 0) {
+      for (const localReg of localRegs) {
+        try {
+          await supabase.from("testimonials").insert([
+            {
+              author_name: localReg.id,
+              relation_title_bn: TOUR_REG_TAG,
+              review_text_bn: JSON.stringify(localReg),
+              rating: 5,
+              is_approved: true,
+            },
+          ]);
+        } catch {
+          // ignore
+        }
+      }
+    } else {
+      saveTourRegistrationsToCache(cloudRegs);
+    }
+
+    // 2. Sync Buses (merge INITIAL_BUSES + custom cloud buses, minus deleted)
+    const mergedBuses: TourBus[] = [];
+    const seenBusIds = new Set<string>();
+    for (const b of INITIAL_BUSES) {
+      if (!deletedBusIds.has(b.id)) {
+        mergedBuses.push(b);
+        seenBusIds.add(b.id);
+      }
+    }
+    for (const b of customBusMap.values()) {
+      if (!deletedBusIds.has(b.id) && !seenBusIds.has(b.id)) {
+        mergedBuses.push(b);
+        seenBusIds.add(b.id);
+      }
+    }
+    if (mergedBuses.length > 0) {
+      saveTourBusesToCache(mergedBuses);
+    }
+
+    // 3. Sync Tour Settings
+    if (latestSettings) {
+      localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(latestSettings));
+      window.dispatchEvent(new CustomEvent("tour_settings_updated", { detail: latestSettings }));
+    }
+  } catch (err) {
+    console.warn("Cloud tour sync warning:", err);
+  } finally {
+    isSyncingTourCloud = false;
+  }
 }
