@@ -330,8 +330,8 @@ export async function registerStudentForTour(
   const ticketSequence = 100 + current.length + 1;
   const ticketNumber = `AN-TRIP26-${ticketSequence}`;
 
-  // Determine payment status: guests cannot use free_offer
-  const isFreeOffer = !isGuest && input.paymentMethod === "free_offer";
+  // Determine payment status: guests and new-admission free_offer are both free (0৳, no pending payment)
+  const isFreeOffer = isGuest || input.paymentMethod === "free_offer";
   const paymentStatus: TourPaymentStatus = isFreeOffer ? "free_admission" : "pending";
   const paidAmount = 0;
 
@@ -358,8 +358,8 @@ export async function registerStudentForTour(
     seatNumber: seatUpper,
     jerseySize: resolvedJerseySize,
     paymentStatus,
-    paymentMethod: isGuest && input.paymentMethod === "free_offer"
-      ? "cash_office"
+    paymentMethod: isGuest
+      ? "guest_free"
       : input.paymentMethod || "cash_office",
     paidAmount,
     transactionId: input.transactionId?.trim() || undefined,

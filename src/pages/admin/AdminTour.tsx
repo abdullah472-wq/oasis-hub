@@ -1159,7 +1159,11 @@ export default function AdminTour() {
                         </td>
 
                         <td className="py-3 px-4">
-                          {item.paymentStatus === "paid" ? (
+                          {item.isGuest ? (
+                            <Badge className="bg-purple-600 text-white text-[10px]">
+                              অতিথি (ফ্রি)
+                            </Badge>
+                          ) : item.paymentStatus === "paid" ? (
                             <Badge className="bg-emerald-500 text-white text-[10px]">
                               পরিশোধিত (৳১৫০০)
                             </Badge>
@@ -1516,24 +1520,31 @@ export default function AdminTour() {
                   </div>
                 )}
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold">পেমেন্ট ধরন</Label>
-                  <Select
-                    value={offlinePayment}
-                    onValueChange={(val: "cash_office" | "bkash" | "free_offer") => setOfflinePayment(val)}
-                  >
-                    <SelectTrigger className="text-xs h-9">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="cash_office">নগদ অফিসে জমা</SelectItem>
-                      {!offlineIsGuest && (
+                {!offlineIsGuest ? (
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold">পেমেন্ট ধরন</Label>
+                    <Select
+                      value={offlinePayment}
+                      onValueChange={(val: "cash_office" | "bkash" | "free_offer") => setOfflinePayment(val)}
+                    >
+                      <SelectTrigger className="text-xs h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="cash_office">নগদ অফিসে জমা</SelectItem>
                         <SelectItem value="free_offer">নতুন ভর্তি (ফ্রি অফার)</SelectItem>
-                      )}
-                      <SelectItem value="bkash">বিকাশ / নগদ</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                        <SelectItem value="bkash">বিকাশ / নগদ</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold">পেমেন্ট</Label>
+                    <div className="h-9 px-3 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-bold flex items-center">
+                      অতিথি (সম্পূর্ণ ফ্রি)
+                    </div>
+                  </div>
+                )}
               </div>
 
               <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-5 rounded-xl mt-2">

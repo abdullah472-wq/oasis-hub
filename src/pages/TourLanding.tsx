@@ -1009,7 +1009,15 @@ export default function TourLanding() {
                       </div>
                     )}
 
-                    {/* Payment Mode Selection */}
+                    {/* Payment Mode Selection (Hidden for Guests — Guests are Free) */}
+                    {isGuest ? (
+                      <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>
+                          <strong>অতিথি (Guest):</strong> আমন্ত্রিত অতিথি ও অভিভাবকদের জন্য সফর <strong>সম্পূর্ণ ফ্রি</strong> (কোনো টাকা লাগবে না)।
+                        </span>
+                      </div>
+                    ) : (
                     <div className="space-y-1.5 pt-1">
                       <Label className="text-xs font-semibold text-slate-700">
                         পেমেন্ট পদ্ধতি নির্বাচন করুন
@@ -1029,21 +1037,19 @@ export default function TourLanding() {
                           </div>
                         </label>
 
-                        {!isGuest && (
-                          <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
-                            <input
-                              type="radio"
-                              name="paymentMethod"
-                              checked={paymentMethod === "free_offer"}
-                              onChange={() => setPaymentMethod("free_offer")}
-                              className="text-emerald-600"
-                            />
-                            <div>
-                              <span className="font-bold text-amber-700">২০২৭ সেশনে নতুন ভর্তি (সফর সম্পূর্ণ ফ্রি)</span>
-                              <span className="block text-[11px] text-slate-500">ভর্তি ফি পরিশোধিত থাকলে সফর ফি প্রযোজ্য নয়</span>
-                            </div>
-                          </label>
-                        )}
+                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            checked={paymentMethod === "free_offer"}
+                            onChange={() => setPaymentMethod("free_offer")}
+                            className="text-emerald-600"
+                          />
+                          <div>
+                            <span className="font-bold text-amber-700">২০২৭ সেশনে নতুন ভর্তি (সফর সম্পূর্ণ ফ্রি)</span>
+                            <span className="block text-[11px] text-slate-500">ভর্তি ফি পরিশোধিত থাকলে সফর ফি প্রযোজ্য নয়</span>
+                          </div>
+                        </label>
 
                         <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
                           <input
@@ -1071,6 +1077,7 @@ export default function TourLanding() {
                         </div>
                       )}
                     </div>
+                    )}
 
                     {/* Selected Seat Notification in Form */}
                     {!selectedSeat && (
@@ -1083,7 +1090,7 @@ export default function TourLanding() {
                     {/* Submit Button */}
                     <Button
                       type="submit"
-                      disabled={submitting || !selectedSeat || !studentId.trim()}
+                      disabled={submitting || !selectedSeat || (!isGuest && !studentId.trim())}
                       className="w-full py-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-base shadow-lg shadow-emerald-600/25 transition-all mt-4"
                     >
                       {submitting ? (

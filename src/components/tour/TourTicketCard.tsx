@@ -213,7 +213,11 @@ export default function TourTicketCard({
 
           {/* Bottom Orange Pill: Fee */}
           <div className="bg-[#ea580c] text-white px-3 py-1.5 rounded-full font-black text-[11px] whitespace-nowrap tracking-wide shadow-md w-full">
-            {isFree ? "ফি: ফ্রি (ভর্তি অফার)" : "ফি: ১৫০০৳"}
+            {registration.isGuest
+              ? "ফি: ফ্রি (অতিথি)"
+              : isFree
+              ? "ফি: ফ্রি (ভর্তি অফার)"
+              : "ফি: ১৫০০৳"}
           </div>
         </div>
       </div>

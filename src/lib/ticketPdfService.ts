@@ -130,7 +130,13 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
               </div>
             </div>
           </div>
-          <div class="pill fee-pill">${isFree ? "ফি: ফ্রি (ভর্তি অফার)" : "ফি: ১৫০০৳"}</div>
+          <div class="pill fee-pill">${
+            reg.isGuest
+              ? "ফি: ফ্রি (অতিথি)"
+              : isFree
+              ? "ফি: ফ্রি (ভর্তি অফার)"
+              : "ফি: ১৫০০৳"
+          }</div>
         </div>
       </div>
     </div>
