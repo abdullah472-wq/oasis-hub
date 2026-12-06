@@ -930,7 +930,7 @@ export default function AdminTour() {
             </CardHeader>
 
             <CardContent className="space-y-3">
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center">
                 <div className="bg-muted/50 p-2.5 rounded-2xl border border-border/60">
                   <span className="text-[10px] text-muted-foreground block font-bold">সাইজ 20</span>
                   <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown["20"]}</span>
@@ -946,6 +946,10 @@ export default function AdminTour() {
                 <div className="bg-muted/50 p-2.5 rounded-2xl border border-border/60">
                   <span className="text-[10px] text-muted-foreground block font-bold">সাইজ 26</span>
                   <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown["26"]}</span>
+                </div>
+                <div className="bg-rose-50/70 p-2.5 rounded-2xl border border-rose-200/80 col-span-2 sm:col-span-1">
+                  <span className="text-[10px] text-rose-700 block font-bold">🎀 ব্যাজ</span>
+                  <span className="text-lg font-black text-rose-700">{stats.headBadgeCount}</span>
                 </div>
               </div>
 
