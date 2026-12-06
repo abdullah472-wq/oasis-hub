@@ -22,6 +22,7 @@ import {
   Ticket,
   Settings,
   Calendar,
+  Pencil,
 } from "lucide-react";
 import TourTicketCard from "@/components/tour/TourTicketCard";
 import { downloadTicketAsPDF, printTourTicketsPortrait } from "@/lib/ticketPdfService";
@@ -59,6 +60,7 @@ import {
   saveTourSettings,
   calculateTourStats,
   addTourBus,
+  updateTourBus,
   deleteTourBus,
   registerStudentForTour,
   updateRegistrationStatus,
@@ -89,8 +91,9 @@ export default function AdminTour() {
   const [busFilter, setBusFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
-  // Add Bus Modal
+  // Add / Edit Bus Modal
   const [isAddBusOpen, setIsAddBusOpen] = useState(false);
+  const [editingBus, setEditingBus] = useState<TourBus | null>(null);
   const [newBusName, setNewBusName] = useState("");
   const [newBusBranch, setNewBusBranch] = useState<TourBranch>("boys");
   const [newBusSeats, setNewBusSeats] = useState(40);
@@ -172,28 +175,69 @@ export default function AdminTour() {
     });
   }, [registrations, searchQuery, branchFilter, busFilter, statusFilter]);
 
-  // Handle Add New Bus
+  const openAddBusModal = () => {
+    setEditingBus(null);
+    setNewBusName("");
+    setNewBusBranch("boys");
+    setNewBusSeats(40);
+    setNewBusDriver("");
+    setNewBusPhone("");
+    setNewBusPlate("");
+    setIsAddBusOpen(true);
+  };
+
+  const openEditBusModal = (bus: TourBus) => {
+    setEditingBus(bus);
+    setNewBusName(bus.name || "");
+    setNewBusBranch(bus.branch);
+    setNewBusSeats(bus.totalSeats || 40);
+    setNewBusDriver(bus.driverName || "");
+    setNewBusPhone(bus.driverPhone || "");
+    setNewBusPlate(bus.busNumberPlate || "");
+    setIsAddBusOpen(true);
+  };
+
+  // Handle Add / Edit Bus
   const handleAddBusSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await addTourBus({
-        name: newBusName,
-        branch: newBusBranch,
-        totalSeats: Number(newBusSeats) || 40,
-        driverName: newBusDriver,
-        driverPhone: newBusPhone,
-        busNumberPlate: newBusPlate,
-      });
+      if (editingBus) {
+        const bookedOnBus = registrations.filter((r) => r.busId === editingBus.id).length;
+        const requestedSeats = Number(newBusSeats) || 40;
+        if (requestedSeats < bookedOnBus) {
+          toast.error(`এই বাসে ইতিমধ্যে ${bookedOnBus}টি সিট বুক করা আছে। আসন সংখ্যা এর কম হতে পারবে না।`);
+          return;
+        }
+        await updateTourBus(editingBus.id, {
+          name: newBusName,
+          branch: newBusBranch,
+          totalSeats: requestedSeats,
+          driverName: newBusDriver,
+          driverPhone: newBusPhone,
+          busNumberPlate: newBusPlate,
+        });
+        toast.success("বাসের তথ্য সফলভাবে আপডেট করা হয়েছে!");
+      } else {
+        await addTourBus({
+          name: newBusName,
+          branch: newBusBranch,
+          totalSeats: Number(newBusSeats) || 40,
+          driverName: newBusDriver,
+          driverPhone: newBusPhone,
+          busNumberPlate: newBusPlate,
+        });
+        toast.success("নতুন বাস সফলভাবে যুক্ত করা হয়েছে!");
+      }
 
-      toast.success("নতুন বাস সফলভাবে যুক্ত করা হয়েছে!");
       setIsAddBusOpen(false);
+      setEditingBus(null);
       setNewBusName("");
       setNewBusDriver("");
       setNewBusPhone("");
       setNewBusPlate("");
       loadData();
     } catch (err: any) {
-      toast.error(err.message || "বাস যুক্ত করতে ব্যর্থ হয়েছে।");
+      toast.error(err.message || "বাস সংরক্ষণ করতে ব্যর্থ হয়েছে।");
     }
   };
 
@@ -756,7 +800,7 @@ export default function AdminTour() {
 
             <Button
               size="sm"
-              onClick={() => setIsAddBusOpen(true)}
+              onClick={openAddBusModal}
               className="gap-1.5 text-xs rounded-xl bg-blue-600 hover:bg-blue-700 text-white"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -929,7 +973,7 @@ export default function AdminTour() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setIsAddBusOpen(true)}
+                onClick={openAddBusModal}
                 className="h-8 text-xs gap-1 rounded-xl"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -977,17 +1021,28 @@ export default function AdminTour() {
                           )}
                         </div>
 
-                        {buses.length > 2 && bookedCount === 0 && (
+                        <div className="flex items-center gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDeleteBus(bus)}
-                            className="h-7 w-7 text-rose-600 hover:bg-rose-50"
-                            title="বাস মুছে ফেলুন"
+                            onClick={() => openEditBusModal(bus)}
+                            className="h-7 w-7 text-slate-600 hover:bg-slate-100 hover:text-blue-600"
+                            title="বাস এডিট করুন"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </Button>
-                        )}
+                          {buses.length > 2 && bookedCount === 0 && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDeleteBus(bus)}
+                              className="h-7 w-7 text-rose-600 hover:bg-rose-50"
+                              title="বাস মুছে ফেলুন"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="mt-3 flex items-center justify-between text-xs">
@@ -1255,13 +1310,23 @@ export default function AdminTour() {
           </CardContent>
         </Card>
 
-        {/* MODAL 1: ADD NEW BUS */}
-        <Dialog open={isAddBusOpen} onOpenChange={setIsAddBusOpen}>
+        {/* MODAL 1: ADD / EDIT BUS */}
+        <Dialog
+          open={isAddBusOpen}
+          onOpenChange={(open) => {
+            setIsAddBusOpen(open);
+            if (!open) setEditingBus(null);
+          }}
+        >
           <DialogContent className="max-w-md rounded-3xl">
             <DialogHeader>
-              <DialogTitle className="text-lg font-bold">নতুন বাস যুক্ত করুন</DialogTitle>
+              <DialogTitle className="text-lg font-bold">
+                {editingBus ? "বাসের তথ্য এডিট করুন" : "নতুন বাস যুক্ত করুন"}
+              </DialogTitle>
               <DialogDescription className="text-xs">
-                শিক্ষার্থী সংখ্যা বাড়লে নতুন বাস যুক্ত করে আসন বৃদ্ধি করুন
+                {editingBus
+                  ? "বাসের নাম, আসন সংখ্যা, গাড়ি নম্বর ও ড্রাইভারের তথ্য পরিবর্তন করুন"
+                  : "শিক্ষার্থী সংখ্যা বাড়লে নতুন বাস যুক্ত করে আসন বৃদ্ধি করুন"}
               </DialogDescription>
             </DialogHeader>
 
@@ -1352,7 +1417,7 @@ export default function AdminTour() {
               </div>
 
               <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-5 rounded-xl">
-                বাস তৈরি করুন
+                {editingBus ? "পরিবর্তন সংরক্ষণ করুন" : "বাস তৈরি করুন"}
               </Button>
             </form>
           </DialogContent>

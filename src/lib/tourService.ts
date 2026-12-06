@@ -127,6 +127,61 @@ export async function addTourBus(
   return newBus;
 }
 
+export async function updateTourBus(
+  busId: string,
+  updates: Partial<Omit<TourBus, "id" | "createdAt">>
+): Promise<TourBus | null> {
+  const current = getTourBuses();
+  const target = current.find((b) => b.id === busId);
+  if (!target) return null;
+
+  const updatedBus: TourBus = {
+    ...target,
+    ...updates,
+    name: (updates.name ?? target.name).trim() || target.name,
+  };
+
+  const updatedBuses = current.map((b) => (b.id === busId ? updatedBus : b));
+  saveTourBusesToCache(updatedBuses);
+
+  if (updatedBus.name !== target.name) {
+    const regs = getTourRegistrations();
+    let changed = false;
+    const updatedRegs = regs.map((r) => {
+      if (r.busId === busId && r.busName !== updatedBus.name) {
+        changed = true;
+        return { ...r, busName: updatedBus.name };
+      }
+      return r;
+    });
+    if (changed) {
+      saveTourRegistrationsToCache(updatedRegs);
+    }
+  }
+
+  try {
+    await supabase
+      .from("testimonials")
+      .delete()
+      .eq("author_name", busId)
+      .eq("relation_title_bn", TOUR_BUS_TAG);
+    await supabase.from("testimonials").insert([
+      {
+        author_name: updatedBus.id,
+        relation_title_bn: TOUR_BUS_TAG,
+        review_text_bn: JSON.stringify(updatedBus),
+        rating: 5,
+        is_approved: true,
+      },
+    ]);
+  } catch (err) {
+    console.warn("Supabase cloud bus update sync error, preserved in local cache:", err);
+  }
+
+  void logAdminActivity("UPDATE", "events", `Tour bus updated: ${updatedBus.name}`);
+  return updatedBus;
+}
+
 export async function deleteTourBus(busId: string): Promise<boolean> {
   const current = getTourBuses();
   const target = current.find((b) => b.id === busId);
@@ -653,7 +708,7 @@ export async function syncTourDataFromCloud(): Promise<void> {
     const seenBusIds = new Set<string>();
     for (const b of INITIAL_BUSES) {
       if (!deletedBusIds.has(b.id)) {
-        mergedBuses.push(b);
+        mergedBuses.push(customBusMap.get(b.id) || b);
         seenBusIds.add(b.id);
       }
     }
