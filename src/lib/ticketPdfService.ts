@@ -77,7 +77,13 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
             <div class="fields">
               <div class="field-row">
                 <span class="lbl">যাত্রীর নাম:</span>
-                <span class="val">${reg.studentNameBn}${reg.isGuest ? ' <small class="guest-pill">Guest</small>' : ""}</span>
+                <span class="val">${reg.studentNameBn}${
+                  reg.isGuest
+                    ? ' <small class="guest-pill">Guest</small>'
+                    : reg.bookingType === "guardian"
+                    ? ' <small class="guest-pill">Guardian</small>'
+                    : ""
+                }</span>
               </div>
               <div class="field-grid-2">
                 <div class="field-row">
@@ -100,7 +106,7 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
                 </div>
               </div>
               <div class="meta-line">
-                <span>${reg.isGuest ? "ধরন" : "শ্রেণি"}: <strong>${reg.classGrade}</strong></span>
+                <span>${reg.isGuest || reg.bookingType === "guardian" ? "ধরন" : "শ্রেণি"}: <strong>${reg.classGrade}</strong></span>
                 ${showJersey ? `<span>টি-শার্ট: <strong>${reg.jerseySize}</strong></span>` : ""}
                 <span>টিকেট: <strong class="mono">${reg.ticketNumber}</strong></span>
               </div>

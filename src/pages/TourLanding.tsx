@@ -58,6 +58,7 @@ import type {
   TourSeat,
   TourRegistration,
   TourBranch,
+  TourBookingType,
   JerseySize,
 } from "@/types/tour";
 
@@ -70,7 +71,9 @@ export default function TourLanding() {
   const [selectedSeat, setSelectedSeat] = useState<string>("");
 
   // Form inputs
-  const [isGuest, setIsGuest] = useState(false);
+  const [bookingType, setBookingType] = useState<TourBookingType>("student");
+  const isGuest = bookingType === "guest";
+  const isGuardian = bookingType === "guardian";
   const [guestRelation, setGuestRelation] = useState("");
   const [studentId, setStudentId] = useState("");
   const [studentNameBn, setStudentNameBn] = useState("");
@@ -190,17 +193,23 @@ export default function TourLanding() {
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!isGuest && !studentId.trim()) {
+    if (bookingType === "student" && !studentId.trim()) {
       toast.error("শিক্ষার্থী আইডি (Student ID) দেওয়া বাধ্যতামূলক!");
       return;
     }
 
     if (!studentNameBn.trim()) {
-      toast.error(isGuest ? "অতিথির নাম বাংলায় প্রদান করুন!" : "শিক্ষার্থীর নাম বাংলায় প্রদান করুন!");
+      toast.error(
+        isGuest
+          ? "অতিথির নাম বাংলায় প্রদান করুন!"
+          : isGuardian
+          ? "অভিভাবকের নাম বাংলায় প্রদান করুন!"
+          : "শিক্ষার্থীর নাম বাংলায় প্রদান করুন!"
+      );
       return;
     }
 
-    if (!isGuest && !classGrade.trim()) {
+    if (bookingType === "student" && !classGrade.trim()) {
       toast.error("শ্রেণি / জামাত উল্লেখ করুন!");
       return;
     }
@@ -223,18 +232,27 @@ export default function TourLanding() {
     setSubmitting(true);
     try {
       const result = await registerStudentForTour({
+        bookingType,
         isGuest,
-        guestRelation: isGuest ? guestRelation.trim() || "অতিথি (Guest)" : undefined,
+        guestRelation: isGuest
+          ? guestRelation.trim() || "অতিথি (Guest)"
+          : isGuardian
+          ? guestRelation.trim() || "অভিভাবক (Guardian)"
+          : undefined,
         studentId: studentId.trim(),
         studentNameBn: studentNameBn.trim(),
         branch: selectedBranch,
-        classGrade: isGuest ? guestRelation.trim() || "অতিথি (Guest)" : classGrade.trim(),
+        classGrade: isGuest
+          ? guestRelation.trim() || "অতিথি (Guest)"
+          : isGuardian
+          ? guestRelation.trim() || "অভিভাবক (Guardian)"
+          : classGrade.trim(),
         guardianName: guardianName.trim(),
         guardianPhone: guardianPhone.trim(),
         busId: selectedBusId,
         seatNumber: selectedSeat,
         jerseySize: selectedBranch === "girls" ? "N/A" : jerseySize,
-        paymentMethod: isGuest && paymentMethod === "free_offer" ? "cash_office" : paymentMethod,
+        paymentMethod: (isGuest || isGuardian) && paymentMethod === "free_offer" ? "cash_office" : paymentMethod,
         transactionId: transactionId.trim(),
       });
 
@@ -784,46 +802,63 @@ export default function TourLanding() {
 
                 <CardContent className="p-6">
                   <form onSubmit={handleBookingSubmit} className="space-y-4">
-                    {/* BOOKING TYPE: STUDENT OR GUEST */}
+                    {/* BOOKING TYPE: STUDENT, GUARDIAN, OR GUEST */}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold text-slate-700">
                         বুকিংয়ের ধরন নির্বাচন করুন *
                       </Label>
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-3 gap-2">
                         <button
                           type="button"
-                          onClick={() => setIsGuest(false)}
-                          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
-                            !isGuest
+                          onClick={() => setBookingType("student")}
+                          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all ${
+                            bookingType === "student"
                               ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
                               : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                           }`}
                         >
                           <span>🎓</span>
-                          <span>শিক্ষার্থী (Student)</span>
+                          <span>শিক্ষার্থী</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => {
-                            setIsGuest(true);
+                            setBookingType("guardian");
                             if (paymentMethod === "free_offer") {
                               setPaymentMethod("cash_office");
                             }
                           }}
-                          className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
-                            isGuest
+                          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all ${
+                            bookingType === "guardian"
+                              ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span>👨‍👩‍👧</span>
+                          <span>অভিভাবক</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBookingType("guest");
+                            if (paymentMethod === "free_offer") {
+                              setPaymentMethod("cash_office");
+                            }
+                          }}
+                          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all ${
+                            bookingType === "guest"
                               ? "bg-amber-600 text-white border-amber-600 shadow-sm"
                               : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                           }`}
                         >
                           <span>🤝</span>
-                          <span>অতিথি / অভিভাবক (Guest)</span>
+                          <span>অতিথি (ফ্রি)</span>
                         </button>
                       </div>
                     </div>
 
                     {/* MANDATORY STUDENT ID (Only for Students) */}
-                    {!isGuest ? (
+                    {bookingType === "student" ? (
                       <div className="space-y-1.5 p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200">
                         <div className="flex items-center justify-between">
                           <Label htmlFor="studentId" className="text-xs font-bold text-slate-800 flex items-center gap-1">
@@ -836,7 +871,7 @@ export default function TourLanding() {
                         </div>
                         <Input
                           id="studentId"
-                          required={!isGuest}
+                          required
                           placeholder="e.g. 2026-N042 বা অফিস আইডি"
                           value={studentId}
                           onChange={(e) => setStudentId(e.target.value)}
@@ -855,6 +890,36 @@ export default function TourLanding() {
                           </Link>
                         </div>
                       </div>
+                    ) : bookingType === "guardian" ? (
+                      <div className="space-y-2.5 p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200">
+                        <div className="space-y-1">
+                          <Label htmlFor="guestRelation" className="text-xs font-bold text-slate-800">
+                            অভিভাবকের পরিচয় / সম্পর্ক (ঐচ্ছিক)
+                          </Label>
+                          <Input
+                            id="guestRelation"
+                            placeholder="e.g. শিক্ষার্থীর পিতা / মাতা / অভিভাবক"
+                            value={guestRelation}
+                            onChange={(e) => setGuestRelation(e.target.value)}
+                            className="bg-white border-indigo-200"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="studentId" className="text-xs font-semibold text-slate-700">
+                            শিক্ষার্থী আইডি / অভিভাবক কোড (ঐচ্ছিক)
+                          </Label>
+                          <Input
+                            id="studentId"
+                            placeholder="ফাঁকা রাখলে অটো ID (GD-01) তৈরি হবে"
+                            value={studentId}
+                            onChange={(e) => setStudentId(e.target.value)}
+                            className="bg-white border-indigo-200 font-mono"
+                          />
+                        </div>
+                        <p className="text-[11px] text-indigo-800">
+                          ✓ অভিভাবক হিসেবে সিট বুকিং ফি জনপ্রতি ১,৫০০৳। পুরুষ অভিভাবক ছাত্র বাসে এবং মহিলা অভিভাবক ছাত্রী বাসে সিট নিতে পারবেন।
+                        </p>
+                      </div>
                     ) : (
                       <div className="space-y-1.5 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200">
                         <Label htmlFor="guestRelation" className="text-xs font-bold text-slate-800">
@@ -862,26 +927,32 @@ export default function TourLanding() {
                         </Label>
                         <Input
                           id="guestRelation"
-                          placeholder="e.g. অভিভাবক / আমন্ত্রিত অতিথি"
+                          placeholder="e.g. আমন্ত্রিত অতিথি / মেহমান"
                           value={guestRelation}
                           onChange={(e) => setGuestRelation(e.target.value)}
                           className="bg-white border-blue-200"
                         />
                         <p className="text-[11px] text-slate-600">
-                          ✓ অতিথি হিসেবে বুকিং করলে স্বয়ংক্রিয়ভাবে একটি Guest ID প্রদান করা হবে এবং সিট ম্যাপে তা প্রদর্শিত হবে।
+                          ✓ অতিথি হিসেবে বুকিং করলে স্বয়ংক্রিয়ভাবে একটি Guest ID প্রদান করা হবে এবং সফর সম্পূর্ণ ফ্রি।
                         </p>
                       </div>
                     )}
 
-                    {/* Student / Guest Name */}
+                    {/* Student / Guardian / Guest Name */}
                     <div className="space-y-1.5">
                       <Label htmlFor="studentName" className="text-xs font-semibold text-slate-700">
-                        {isGuest ? "অতিথির নাম (বাংলায়) *" : "শিক্ষার্থীর নাম (বাংলায়) *"}
+                        {isGuest
+                          ? "অতিথির নাম (বাংলায়) *"
+                          : isGuardian
+                          ? "অভিভাবকের নাম (বাংলায়) *"
+                          : "শিক্ষার্থীর নাম (বাংলায়) *"}
                       </Label>
                       <Input
                         id="studentName"
                         required
-                        placeholder={isGuest ? "e.g. মোঃ করিম সাহেব" : "e.g. মোঃ আব্দুল্লাহ"}
+                        placeholder={
+                          isGuest || isGuardian ? "e.g. মোঃ করিম সাহেব" : "e.g. মোঃ আব্দুল্লাহ"
+                        }
                         value={studentNameBn}
                         onChange={(e) => setStudentNameBn(e.target.value)}
                       />
@@ -890,7 +961,9 @@ export default function TourLanding() {
                     {/* Gender / লিঙ্গ (ছেলে / মেয়ে) */}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold text-slate-700">
-                        শিক্ষার্থীর লিঙ্গ (ছেলে / মেয়ে) *
+                        {isGuardian || isGuest
+                          ? "লিঙ্গ ও বাস শাখা নির্বাচন করুন (পুরুষ / মহিলা) *"
+                          : "শিক্ষার্থীর লিঙ্গ (ছেলে / মেয়ে) *"}
                       </Label>
                       <div className="grid grid-cols-2 gap-2.5">
                         <button
@@ -906,7 +979,7 @@ export default function TourLanding() {
                           }`}
                         >
                           <span className="text-base">👦</span>
-                          <span>ছাত্র (ছেলে)</span>
+                          <span>{isGuardian || isGuest ? "পুরুষ (ছাত্র বাস)" : "ছাত্র (ছেলে)"}</span>
                         </button>
                         <button
                           type="button"
@@ -921,7 +994,7 @@ export default function TourLanding() {
                           }`}
                         >
                           <span className="text-base">👧</span>
-                          <span>ছাত্রী (মেয়ে)</span>
+                          <span>{isGuardian || isGuest ? "মহিলা (ছাত্রী বাস)" : "ছাত্রী (মেয়ে)"}</span>
                         </button>
                       </div>
                       <p className="text-[11px] text-slate-500">
@@ -932,7 +1005,7 @@ export default function TourLanding() {
                     </div>
 
                     {/* Class / Grade (Only for Students) */}
-                    {!isGuest && (
+                    {bookingType === "student" && (
                       <div className="space-y-1.5">
                         <Label htmlFor="classGrade" className="text-xs font-semibold text-slate-700">
                           শ্রেণি / জামাত *
@@ -1037,19 +1110,21 @@ export default function TourLanding() {
                           </div>
                         </label>
 
-                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
-                          <input
-                            type="radio"
-                            name="paymentMethod"
-                            checked={paymentMethod === "free_offer"}
-                            onChange={() => setPaymentMethod("free_offer")}
-                            className="text-emerald-600"
-                          />
-                          <div>
-                            <span className="font-bold text-amber-700">২০২৭ সেশনে নতুন ভর্তি (সফর সম্পূর্ণ ফ্রি)</span>
-                            <span className="block text-[11px] text-slate-500">ভর্তি ফি পরিশোধিত থাকলে সফর ফি প্রযোজ্য নয়</span>
-                          </div>
-                        </label>
+                        {bookingType === "student" && (
+                          <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+                            <input
+                              type="radio"
+                              name="paymentMethod"
+                              checked={paymentMethod === "free_offer"}
+                              onChange={() => setPaymentMethod("free_offer")}
+                              className="text-emerald-600"
+                            />
+                            <div>
+                              <span className="font-bold text-amber-700">২০২৭ সেশনে নতুন ভর্তি (সফর সম্পূর্ণ ফ্রি)</span>
+                              <span className="block text-[11px] text-slate-500">ভর্তি ফি পরিশোধিত থাকলে সফর ফি প্রযোজ্য নয়</span>
+                            </div>
+                          </label>
+                        )}
 
                         <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
                           <input
@@ -1090,7 +1165,7 @@ export default function TourLanding() {
                     {/* Submit Button */}
                     <Button
                       type="submit"
-                      disabled={submitting || !selectedSeat || (!isGuest && !studentId.trim())}
+                      disabled={submitting || !selectedSeat || (bookingType === "student" && !studentId.trim())}
                       className="w-full py-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-base shadow-lg shadow-emerald-600/25 transition-all mt-4"
                     >
                       {submitting ? (

@@ -5,6 +5,7 @@ import type {
   TourRegistration,
   TourSettings,
   TourBranch,
+  TourBookingType,
   JerseySize,
   TourPaymentStatus,
 } from "@/types/tour";
@@ -254,7 +255,8 @@ export function saveTourRegistrationsToCache(items: TourRegistration[]): void {
 }
 
 export interface RegisterForTourInput {
-  studentId?: string; // Mandatory for students; optional for guests
+  studentId?: string; // Mandatory for students; optional for guardians/guests
+  bookingType?: TourBookingType;
   isGuest?: boolean;
   guestRelation?: string;
   studentNameBn: string;
@@ -272,7 +274,7 @@ export interface RegisterForTourInput {
 }
 
 /**
- * Registers a student or guest for the tour.
+ * Registers a student, guardian, or guest for the tour.
  * Validates mandatory student ID (for students), seat availability, and creates a boarding pass ticket.
  */
 export async function registerStudentForTour(
@@ -281,11 +283,14 @@ export async function registerStudentForTour(
   // Always pull latest bookings from cloud first to prevent cross-device double booking
   await syncTourDataFromCloud();
 
-  const isGuest = Boolean(input.isGuest);
+  const bookingType: TourBookingType =
+    input.bookingType || (input.isGuest ? "guest" : "student");
+  const isGuest = bookingType === "guest";
+  const isGuardian = bookingType === "guardian";
   const current = getTourRegistrations();
 
   let studentId = (input.studentId || "").trim();
-  if (!isGuest && !studentId) {
+  if (bookingType === "student" && !studentId) {
     return {
       success: false,
       error: "শিক্ষার্থী আইডি (Student ID) প্রদান করা বাধ্যতামূলক। নতুন শিক্ষার্থী হলে প্রথমে ২০২৭ শিক্ষাবর্ষে ভর্তি সম্পন্ন করুন।",
@@ -293,14 +298,19 @@ export async function registerStudentForTour(
   }
 
   if (isGuest && !studentId) {
-    const guestCount = current.filter((r) => r.isGuest).length + 1;
+    const guestCount = current.filter((r) => r.bookingType === "guest" || r.isGuest).length + 1;
     studentId = `G-${guestCount < 10 ? `0${guestCount}` : guestCount}`;
+  } else if (isGuardian && !studentId) {
+    const guardianCount = current.filter((r) => r.bookingType === "guardian").length + 1;
+    studentId = `GD-${guardianCount < 10 ? `0${guardianCount}` : guardianCount}`;
   }
 
-  // Check if this student ID has already registered (for non-guests)
-  if (!isGuest) {
+  // Check if this student ID has already registered (for students only)
+  if (bookingType === "student") {
     const alreadyRegistered = current.find(
-      (r) => !r.isGuest && r.studentId.toLowerCase() === studentId.toLowerCase()
+      (r) =>
+        (r.bookingType === "student" || (!r.bookingType && !r.isGuest)) &&
+        r.studentId.toLowerCase() === studentId.toLowerCase()
     );
     if (alreadyRegistered) {
       return {
@@ -330,8 +340,8 @@ export async function registerStudentForTour(
   const ticketSequence = 100 + current.length + 1;
   const ticketNumber = `AN-TRIP26-${ticketSequence}`;
 
-  // Determine payment status: guests and new-admission free_offer are both free (0৳, no pending payment)
-  const isFreeOffer = isGuest || input.paymentMethod === "free_offer";
+  // Determine payment status: guests and new-admission free_offer are both free (0৳, no pending payment); guardians pay regular fee
+  const isFreeOffer = isGuest || (bookingType === "student" && input.paymentMethod === "free_offer");
   const paymentStatus: TourPaymentStatus = isFreeOffer ? "free_admission" : "pending";
   const paidAmount = 0;
 
@@ -343,6 +353,7 @@ export async function registerStudentForTour(
     id: `tour-reg-${Date.now()}`,
     ticketNumber,
     studentId,
+    bookingType,
     isGuest,
     guestRelation: input.guestRelation?.trim() || undefined,
     studentNameBn: input.studentNameBn.trim(),
@@ -350,6 +361,8 @@ export async function registerStudentForTour(
     branch: input.branch,
     classGrade: isGuest
       ? input.guestRelation?.trim() || "অতিথি (Guest)"
+      : isGuardian
+      ? input.guestRelation?.trim() || "অভিভাবক (Guardian)"
       : input.classGrade.trim(),
     guardianName: input.guardianName?.trim() || undefined,
     guardianPhone: input.guardianPhone.trim(),
@@ -360,6 +373,8 @@ export async function registerStudentForTour(
     paymentStatus,
     paymentMethod: isGuest
       ? "guest_free"
+      : isGuardian && input.paymentMethod === "free_offer"
+      ? "cash_office"
       : input.paymentMethod || "cash_office",
     paidAmount,
     transactionId: input.transactionId?.trim() || undefined,

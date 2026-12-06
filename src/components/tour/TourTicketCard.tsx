@@ -139,7 +139,8 @@ export default function TourTicketCard({
               {/* Line 4: Grade, Jersey, Ticket No (Compact helpful info) */}
               <div className="pt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
                 <span>
-                  {registration.isGuest ? "ধরন" : "শ্রেণি"}: <strong className="text-slate-800">{registration.classGrade}</strong>
+                  {registration.isGuest || registration.bookingType === "guardian" ? "ধরন" : "শ্রেণি"}:{" "}
+                  <strong className="text-slate-800">{registration.classGrade}</strong>
                 </span>
                 {showJersey && (
                   <span>

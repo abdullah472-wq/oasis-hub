@@ -1,4 +1,5 @@
 export type TourBranch = "boys" | "girls";
+export type TourBookingType = "student" | "guardian" | "guest";
 
 export const BOYS_JERSEY_SIZES = ["20", "22", "24", "26"] as const;
 export type BoysJerseySize = (typeof BOYS_JERSEY_SIZES)[number];
@@ -31,7 +32,8 @@ export interface TourSeat {
 export interface TourRegistration {
   id: string;
   ticketNumber: string; // e.g. "AN-TOUR26-001"
-  studentId: string; // Mandatory for students; auto-assigned e.g. "G-101" for guests
+  studentId: string; // Mandatory for students; auto-assigned e.g. "G-01" for guests, "GD-01" for guardians
+  bookingType?: TourBookingType; // "student" | "guardian" | "guest"
   isGuest?: boolean;
   guestRelation?: string;
   studentNameBn: string;
