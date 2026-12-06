@@ -221,7 +221,7 @@ export default function AdminTour() {
   // Handle Offline Student / Guardian / Guest Registration
   const handleOfflineStudentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (offlineBookingType === "student" && !offlineStudentId.trim()) {
+    if ((offlineBookingType === "student" || offlineBookingType === "guardian") && !offlineStudentId.trim()) {
       toast.error("শিক্ষার্থী আইডি (Student ID) প্রদান বাধ্যতামূলক!");
       return;
     }
@@ -1414,18 +1414,12 @@ export default function AdminTour() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold">
-                    {offlineIsGuest
-                      ? "Guest ID (ঐচ্ছিক)"
-                      : offlineIsGuardian
-                      ? "অভিভাবক/শিক্ষার্থী ID (ঐচ্ছিক)"
-                      : "Student ID *"}
+                    {offlineIsGuest ? "Guest ID (ঐচ্ছিক)" : "Student ID *"}
                   </Label>
                   <Input
-                    required={offlineBookingType === "student"}
+                    required={!offlineIsGuest}
                     placeholder={
-                      offlineBookingType === "student"
-                        ? "e.g. 2026-N042"
-                        : "ফাঁকা রাখলে অটো হবে"
+                      offlineIsGuest ? "ফাঁকা রাখলে অটো হবে" : "e.g. 2026-N042"
                     }
                     value={offlineStudentId}
                     onChange={(e) => setOfflineStudentId(e.target.value)}
@@ -1467,15 +1461,33 @@ export default function AdminTour() {
 
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold">
-                    {offlineIsGuest || offlineIsGuardian ? "পরিচয় / সম্পর্ক" : "শ্রেণি / জামাত *"}
+                    {offlineIsGuest
+                      ? "পরিচয় / সম্পর্ক"
+                      : offlineIsGuardian
+                      ? "সম্পর্ক *"
+                      : "শ্রেণি / জামাত *"}
                   </Label>
-                  {offlineIsGuest || offlineIsGuardian ? (
+                  {offlineIsGuest ? (
                     <Input
-                      placeholder={offlineIsGuardian ? "e.g. পিতা / মাতা" : "e.g. আমন্ত্রিত অতিথি"}
+                      placeholder="e.g. আমন্ত্রিত অতিথি"
                       value={offlineClass}
                       onChange={(e) => setOfflineClass(e.target.value)}
                       className="text-xs h-9"
                     />
+                  ) : offlineIsGuardian ? (
+                    <select
+                      required
+                      value={offlineClass}
+                      onChange={(e) => setOfflineClass(e.target.value)}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer"
+                    >
+                      <option value="">-- সম্পর্ক নির্বাচন --</option>
+                      <option value="মা (Mother)">মা (Mother)</option>
+                      <option value="বাবা (Father)">বাবা (Father)</option>
+                      <option value="ভাই (Brother)">ভাই (Brother)</option>
+                      <option value="বোন (Sister)">বোন (Sister)</option>
+                      <option value="আত্মীয় (Relative)">আত্মীয় (Relative)</option>
+                    </select>
                   ) : (
                     <select
                       required={offlineBookingType === "student"}

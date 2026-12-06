@@ -193,8 +193,13 @@ export default function TourLanding() {
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (bookingType === "student" && !studentId.trim()) {
+    if ((bookingType === "student" || bookingType === "guardian") && !studentId.trim()) {
       toast.error("শিক্ষার্থী আইডি (Student ID) দেওয়া বাধ্যতামূলক!");
+      return;
+    }
+
+    if (bookingType === "guardian" && !guestRelation.trim()) {
+      toast.error("শিক্ষার্থীর সাথে সম্পর্ক (মা/বাবা/ভাই/বোন/আত্মীয়) নির্বাচন করুন!");
       return;
     }
 
@@ -892,28 +897,41 @@ export default function TourLanding() {
                       </div>
                     ) : bookingType === "guardian" ? (
                       <div className="space-y-2.5 p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200">
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <Label htmlFor="guestRelation" className="text-xs font-bold text-slate-800">
-                            অভিভাবকের পরিচয় / সম্পর্ক (ঐচ্ছিক)
+                            শিক্ষার্থীর সাথে সম্পর্ক *
                           </Label>
-                          <Input
+                          <select
                             id="guestRelation"
-                            placeholder="e.g. শিক্ষার্থীর পিতা / মাতা / অভিভাবক"
+                            required
                             value={guestRelation}
                             onChange={(e) => setGuestRelation(e.target.value)}
-                            className="bg-white border-indigo-200"
-                          />
+                            className="flex h-10 w-full rounded-md border border-indigo-200 bg-white px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 cursor-pointer text-slate-800"
+                          >
+                            <option value="">-- সম্পর্ক নির্বাচন করুন --</option>
+                            <option value="মা (Mother)">মা (Mother)</option>
+                            <option value="বাবা (Father)">বাবা (Father)</option>
+                            <option value="ভাই (Brother)">ভাই (Brother)</option>
+                            <option value="বোন (Sister)">বোন (Sister)</option>
+                            <option value="আত্মীয় (Relative)">আত্মীয় (Relative)</option>
+                          </select>
                         </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="studentId" className="text-xs font-semibold text-slate-700">
-                            শিক্ষার্থী আইডি / অভিভাবক কোড (ঐচ্ছিক)
-                          </Label>
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <Label htmlFor="studentId" className="text-xs font-bold text-slate-800">
+                              শিক্ষার্থী আইডি (Student ID) *
+                            </Label>
+                            <Badge variant="outline" className="text-[10px] bg-indigo-200/60 text-indigo-900 border-indigo-300">
+                              বাধ্যতামূলক
+                            </Badge>
+                          </div>
                           <Input
                             id="studentId"
-                            placeholder="ফাঁকা রাখলে অটো ID (GD-01) তৈরি হবে"
+                            required
+                            placeholder="e.g. 2026-N042 (সংশ্লিষ্ট শিক্ষার্থীর ID)"
                             value={studentId}
                             onChange={(e) => setStudentId(e.target.value)}
-                            className="bg-white border-indigo-200 font-mono"
+                            className="bg-white border-indigo-200 font-mono font-semibold"
                           />
                         </div>
                         <p className="text-[11px] text-indigo-800">
@@ -1165,7 +1183,7 @@ export default function TourLanding() {
                     {/* Submit Button */}
                     <Button
                       type="submit"
-                      disabled={submitting || !selectedSeat || (bookingType === "student" && !studentId.trim())}
+                      disabled={submitting || !selectedSeat || ((bookingType === "student" || bookingType === "guardian") && !studentId.trim())}
                       className="w-full py-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-base shadow-lg shadow-emerald-600/25 transition-all mt-4"
                     >
                       {submitting ? (

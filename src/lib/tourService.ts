@@ -290,19 +290,19 @@ export async function registerStudentForTour(
   const current = getTourRegistrations();
 
   let studentId = (input.studentId || "").trim();
-  if (bookingType === "student" && !studentId) {
+  if ((bookingType === "student" || bookingType === "guardian") && !studentId) {
     return {
       success: false,
-      error: "শিক্ষার্থী আইডি (Student ID) প্রদান করা বাধ্যতামূলক। নতুন শিক্ষার্থী হলে প্রথমে ২০২৭ শিক্ষাবর্ষে ভর্তি সম্পন্ন করুন।",
+      error:
+        bookingType === "guardian"
+          ? "অভিভাবক বুকিংয়ের জন্য সংশ্লিষ্ট শিক্ষার্থীর আইডি (Student ID) প্রদান করা বাধ্যতামূলক।"
+          : "শিক্ষার্থী আইডি (Student ID) প্রদান করা বাধ্যতামূলক। নতুন শিক্ষার্থী হলে প্রথমে ২০২৭ শিক্ষাবর্ষে ভর্তি সম্পন্ন করুন।",
     };
   }
 
   if (isGuest && !studentId) {
     const guestCount = current.filter((r) => r.bookingType === "guest" || r.isGuest).length + 1;
     studentId = `G-${guestCount < 10 ? `0${guestCount}` : guestCount}`;
-  } else if (isGuardian && !studentId) {
-    const guardianCount = current.filter((r) => r.bookingType === "guardian").length + 1;
-    studentId = `GD-${guardianCount < 10 ? `0${guardianCount}` : guardianCount}`;
   }
 
   // Check if this student ID has already registered (for students only)
