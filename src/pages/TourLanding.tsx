@@ -323,7 +323,7 @@ export default function TourLanding() {
       `টিকেট নং: ${generatedTicket.ticketNumber}\n` +
       `বাস: ${generatedTicket.busName}\n` +
       `সিট নং: ${generatedTicket.seatNumber}\n` +
-      `জার্সি: ${generatedTicket.jerseySize}\n` +
+      `${generatedTicket.branch === "girls" ? "মাথার ব্যাজ: ১টি" : `জার্সি: ${generatedTicket.jerseySize}`}\n` +
       `গন্তব্য: নন্দন পার্ক, সাভার | তারিখ: ২৮ ডিসেম্বর ২০২৬ (সকাল ৮:০০ টা)`;
 
     if (navigator.share) {
@@ -1074,8 +1074,8 @@ export default function TourLanding() {
                       />
                     </div>
 
-                    {/* Jersey Size Selector — ONLY for Boys Branch (Hidden for Girls) */}
-                    {selectedBranch === "boys" && (
+                    {/* Jersey Size Selector for Boys / Head Badge Info for Girls */}
+                    {selectedBranch === "boys" ? (
                       <div className="space-y-1.5">
                         <Label className="text-xs font-semibold text-slate-700">
                           জার্সি / টি-শার্ট সাইজ (T-Shirt Size) *
@@ -1096,6 +1096,16 @@ export default function TourLanding() {
                               <div className="text-[9px] font-normal opacity-80">সাইজ {size}</div>
                             </button>
                           ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2.5">
+                        <span className="text-lg leading-none">🎀</span>
+                        <div>
+                          <div className="font-bold text-rose-950">মাথার ব্যাজ (Head Badge)</div>
+                          <div className="text-[11px] text-rose-700 mt-0.5">
+                            ছাত্রী / মহিলা শাখার জন্য টি-শার্টের পরিবর্তে স্বয়ংক্রিয়ভাবে ১টি মাথার ব্যাজ গণনা করা হবে।
+                          </div>
                         </div>
                       </div>
                     )}

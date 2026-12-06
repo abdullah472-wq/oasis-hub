@@ -142,11 +142,15 @@ export default function TourTicketCard({
                   {registration.isGuest || registration.bookingType === "guardian" ? "ধরন" : "শ্রেণি"}:{" "}
                   <strong className="text-slate-800">{registration.classGrade}</strong>
                 </span>
-                {showJersey && (
+                {showJersey ? (
                   <span>
                     টি-শার্ট সাইজ: <strong className="text-amber-800">{registration.jerseySize}</strong>
                   </span>
-                )}
+                ) : registration.branch === "girls" ? (
+                  <span>
+                    মাথার ব্যাজ: <strong className="text-rose-700">১টি</strong>
+                  </span>
+                ) : null}
                 <span>
                   টিকেট কোড: <strong className="font-mono text-slate-700">{registration.ticketNumber}</strong>
                 </span>

@@ -338,7 +338,8 @@ export default function AdminTour() {
       `• সাইজ ২৪ (24): ${stats.jerseyBreakdown["24"]} টি\n` +
       `• সাইজ ২৬ (26): ${stats.jerseyBreakdown["26"]} টি\n` +
       `-------------------------\n` +
-      `*সর্বমোট জার্সি (ছাত্র):* ${totalBoysJerseys} টি`;
+      `*সর্বমোট জার্সি (ছাত্র):* ${totalBoysJerseys} টি\n` +
+      `🎀 *মাথার ব্যাজ (ছাত্রী শাখা):* ${stats.girlsCount} টি`;
 
     navigator.clipboard.writeText(text);
     setCopiedJersey(true);
@@ -901,10 +902,10 @@ export default function AdminTour() {
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <Shirt className="w-4 h-4 text-blue-600" />
-                  <span>জার্সি অর্ডারের হিসাব</span>
+                  <span>জার্সি ও মাথার ব্যাজের হিসাব</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  দর্জি বা প্রেসে অর্ডারের জন্য স্বয়ংক্রিয় মাপ গণনা
+                  ছাত্রদের টি-শার্ট ও ছাত্রীদের মাথার ব্যাজের স্বয়ংক্রিয় গণনা
                 </CardDescription>
               </div>
 
@@ -952,6 +953,13 @@ export default function AdminTour() {
                 <span>মোট টি-শার্ট (শুধু ছাত্র শাখা):</span>
                 <strong className="text-sm font-bold text-blue-700">
                   {stats.jerseyBreakdown["20"] + stats.jerseyBreakdown["22"] + stats.jerseyBreakdown["24"] + stats.jerseyBreakdown["26"]} টি
+                </strong>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/70 text-xs text-rose-900 flex items-center justify-between">
+                <span>🎀 মোট মাথার ব্যাজ (ছাত্রী / মহিলা শাখা):</span>
+                <strong className="text-sm font-bold text-rose-700">
+                  {stats.girlsCount} টি
                 </strong>
               </div>
             </CardContent>
@@ -1149,7 +1157,7 @@ export default function AdminTour() {
                       <th className="py-3 px-4">শাখা</th>
                       <th className="py-3 px-4">শ্রেণি</th>
                       <th className="py-3 px-4">বাস ও সিট</th>
-                      <th className="py-3 px-4">জার্সি</th>
+                      <th className="py-3 px-4">জার্সি / ব্যাজ</th>
                       <th className="py-3 px-4">অভিভাবক ও ফোন</th>
                       <th className="py-3 px-4">পেমেন্ট</th>
                       <th className="py-3 px-4 text-right">অ্যাকশন</th>
@@ -1207,7 +1215,11 @@ export default function AdminTour() {
                         </td>
 
                         <td className="py-3 px-4 font-bold">
-                          {item.branch === "girls" || item.jerseySize === "N/A" ? (
+                          {item.branch === "girls" ? (
+                            <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 border-rose-200 font-semibold">
+                              মাথার ব্যাজ
+                            </Badge>
+                          ) : item.jerseySize === "N/A" ? (
                             <span className="text-muted-foreground font-normal">—</span>
                           ) : (
                             item.jerseySize
@@ -1632,8 +1644,8 @@ export default function AdminTour() {
                 </div>
               </div>
 
-              <div className={`grid gap-3 ${offlineBranch === "boys" ? "grid-cols-2" : "grid-cols-1"}`}>
-                {offlineBranch === "boys" && (
+              <div className="grid gap-3 grid-cols-2">
+                {offlineBranch === "boys" ? (
                   <div className="space-y-1">
                     <Label className="text-xs font-semibold">টি-শার্ট সাইজ (ছেলে)</Label>
                     <Select value={offlineJersey} onValueChange={(val: JerseySize) => setOfflineJersey(val)}>
@@ -1647,6 +1659,14 @@ export default function AdminTour() {
                         <SelectItem value="26">সাইজ 26</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <Label className="text-xs font-semibold">স্মারক (ছাত্রী)</Label>
+                    <div className="h-9 px-3 rounded-md border border-rose-200 bg-rose-50 text-rose-800 text-xs font-semibold flex items-center gap-1.5">
+                      <span>🎀</span>
+                      <span>মাথার ব্যাজ (১টি)</span>
+                    </div>
                   </div>
                 )}
 

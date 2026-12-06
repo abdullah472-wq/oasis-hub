@@ -107,7 +107,13 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
               </div>
               <div class="meta-line">
                 <span>${reg.isGuest || reg.bookingType === "guardian" ? "ধরন" : "শ্রেণি"}: <strong>${reg.classGrade}</strong></span>
-                ${showJersey ? `<span>টি-শার্ট: <strong>${reg.jerseySize}</strong></span>` : ""}
+                ${
+                  showJersey
+                    ? `<span>টি-শার্ট: <strong>${reg.jerseySize}</strong></span>`
+                    : reg.branch === "girls"
+                    ? `<span>মাথার ব্যাজ: <strong>১টি</strong></span>`
+                    : ""
+                }
                 <span>টিকেট: <strong class="mono">${reg.ticketNumber}</strong></span>
               </div>
             </div>
