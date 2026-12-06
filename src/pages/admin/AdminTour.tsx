@@ -294,7 +294,7 @@ export default function AdminTour() {
         guardianPhone: offlinePhone.trim(),
         busId: offlineBusId,
         seatNumber: offlineSeat,
-        jerseySize: offlineBranch === "girls" ? "N/A" : offlineJersey,
+        jerseySize: offlineJersey,
         paymentMethod: (offlineIsGuest || offlineIsGuardian) && offlinePayment === "free_offer" ? "cash_office" : offlinePayment,
       });
 
@@ -332,14 +332,14 @@ export default function AdminTour() {
       stats.jerseyBreakdown["26"];
 
     const text = `*আননূর তাহফিজুল কুরআন মাদ্রাসা - শিক্ষা সফর ২০২৬*\n` +
-      `*টি-শার্ট / জার্সি অর্ডারের সারসংক্ষেপ (ছাত্র শাখা):*\n` +
+      `*টি-শার্ট / জার্সি ও মাথার ব্যাজের সারসংক্ষেপ:*\n` +
       `• সাইজ ২০ (20): ${stats.jerseyBreakdown["20"]} টি\n` +
       `• সাইজ ২২ (22): ${stats.jerseyBreakdown["22"]} টি\n` +
       `• সাইজ ২৪ (24): ${stats.jerseyBreakdown["24"]} টি\n` +
       `• সাইজ ২৬ (26): ${stats.jerseyBreakdown["26"]} টি\n` +
       `-------------------------\n` +
-      `*সর্বমোট জার্সি (ছাত্র):* ${totalBoysJerseys} টি\n` +
-      `🎀 *মাথার ব্যাজ (ছাত্রী শাখা):* ${stats.girlsCount} টি`;
+      `*সর্বমোট টি-শার্ট:* ${totalBoysJerseys} টি\n` +
+      `🎀 *মোট মাথার ব্যাজ:* ${stats.headBadgeCount} টি`;
 
     navigator.clipboard.writeText(text);
     setCopiedJersey(true);
@@ -950,16 +950,16 @@ export default function AdminTour() {
               </div>
 
               <div className="p-3 rounded-2xl bg-blue-50/60 border border-blue-200/60 text-xs text-blue-900 flex items-center justify-between">
-                <span>মোট টি-শার্ট (শুধু ছাত্র শাখা):</span>
+                <span>মোট টি-শার্ট:</span>
                 <strong className="text-sm font-bold text-blue-700">
                   {stats.jerseyBreakdown["20"] + stats.jerseyBreakdown["22"] + stats.jerseyBreakdown["24"] + stats.jerseyBreakdown["26"]} টি
                 </strong>
               </div>
 
               <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/70 text-xs text-rose-900 flex items-center justify-between">
-                <span>🎀 মোট মাথার ব্যাজ (ছাত্রী / মহিলা শাখা):</span>
+                <span>🎀 মোট মাথার ব্যাজ:</span>
                 <strong className="text-sm font-bold text-rose-700">
-                  {stats.girlsCount} টি
+                  {stats.headBadgeCount} টি
                 </strong>
               </div>
             </CardContent>
@@ -1215,7 +1215,8 @@ export default function AdminTour() {
                         </td>
 
                         <td className="py-3 px-4 font-bold">
-                          {item.branch === "girls" ? (
+                          {item.jerseySize === "Head Badge" ||
+                          (item.branch === "girls" && item.jerseySize === "N/A") ? (
                             <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 border-rose-200 font-semibold">
                               মাথার ব্যাজ
                             </Badge>
@@ -1645,30 +1646,21 @@ export default function AdminTour() {
               </div>
 
               <div className="grid gap-3 grid-cols-2">
-                {offlineBranch === "boys" ? (
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">টি-শার্ট সাইজ (ছেলে)</Label>
-                    <Select value={offlineJersey} onValueChange={(val: JerseySize) => setOfflineJersey(val)}>
-                      <SelectTrigger className="text-xs h-9">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="20">সাইজ 20</SelectItem>
-                        <SelectItem value="22">সাইজ 22</SelectItem>
-                        <SelectItem value="24">সাইজ 24</SelectItem>
-                        <SelectItem value="26">সাইজ 26</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    <Label className="text-xs font-semibold">স্মারক (ছাত্রী)</Label>
-                    <div className="h-9 px-3 rounded-md border border-rose-200 bg-rose-50 text-rose-800 text-xs font-semibold flex items-center gap-1.5">
-                      <span>🎀</span>
-                      <span>মাথার ব্যাজ (১টি)</span>
-                    </div>
-                  </div>
-                )}
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold">টি-শার্ট / মাথার ব্যাজ</Label>
+                  <Select value={offlineJersey} onValueChange={(val: JerseySize) => setOfflineJersey(val)}>
+                    <SelectTrigger className="text-xs h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="20">টি-শার্ট সাইজ 20</SelectItem>
+                      <SelectItem value="22">টি-শার্ট সাইজ 22</SelectItem>
+                      <SelectItem value="24">টি-শার্ট সাইজ 24</SelectItem>
+                      <SelectItem value="26">টি-শার্ট সাইজ 26</SelectItem>
+                      <SelectItem value="Head Badge">🎀 মাথার ব্যাজ</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
                 {!offlineIsGuest ? (
                   <div className="space-y-1">

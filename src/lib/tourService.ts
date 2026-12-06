@@ -400,9 +400,8 @@ export async function registerStudentForTour(
   const paymentStatus: TourPaymentStatus = isFreeOffer ? "free_admission" : "pending";
   const paidAmount = 0;
 
-  // Girls branch has no jersey size
   const resolvedJerseySize: JerseySize =
-    input.branch === "girls" ? "N/A" : input.jerseySize || "22";
+    input.jerseySize || (input.branch === "girls" ? "Head Badge" : "22");
 
   const newRegistration: TourRegistration = {
     id: `tour-reg-${Date.now()}`,
@@ -537,6 +536,7 @@ export interface TourStats {
   boysCount: number;
   girlsCount: number;
   jerseyBreakdown: Record<"20" | "22" | "24" | "26", number>;
+  headBadgeCount: number;
 }
 
 export function calculateTourStats(registrations?: TourRegistration[]): TourStats {
@@ -556,14 +556,16 @@ export function calculateTourStats(registrations?: TourRegistration[]): TourStat
   let totalAmount = 0;
   let boys = 0;
   let girls = 0;
+  let headBadges = 0;
 
   for (const item of list) {
-    if (
-      item.branch === "boys" &&
-      item.jerseySize &&
-      item.jerseySize in jerseyMap
-    ) {
+    if (item.jerseySize && item.jerseySize in jerseyMap) {
       jerseyMap[item.jerseySize as "20" | "22" | "24" | "26"]++;
+    } else if (
+      item.jerseySize === "Head Badge" ||
+      (item.branch === "girls" && item.jerseySize === "N/A")
+    ) {
+      headBadges++;
     }
 
     if (item.isGuest) totalGuests++;
@@ -590,6 +592,7 @@ export function calculateTourStats(registrations?: TourRegistration[]): TourStat
     boysCount: boys,
     girlsCount: girls,
     jerseyBreakdown: jerseyMap,
+    headBadgeCount: headBadges,
   };
 }
 

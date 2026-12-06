@@ -18,7 +18,10 @@ export default function TourTicketCard({
     registration.paidAmount === 0 ||
     registration.paymentStatus === "free_admission";
   const genderText = registration.branch === "boys" ? "ছেলে" : "মেয়ে";
-  const showJersey = registration.branch === "boys" && registration.jerseySize && registration.jerseySize !== "N/A";
+  const isHeadBadge =
+    registration.jerseySize === "Head Badge" ||
+    (registration.branch === "girls" && registration.jerseySize === "N/A");
+  const showJersey = !isHeadBadge && registration.jerseySize && registration.jerseySize !== "N/A";
 
   return (
     <div
@@ -146,7 +149,7 @@ export default function TourTicketCard({
                   <span>
                     টি-শার্ট সাইজ: <strong className="text-amber-800">{registration.jerseySize}</strong>
                   </span>
-                ) : registration.branch === "girls" ? (
+                ) : isHeadBadge ? (
                   <span>
                     মাথার ব্যাজ: <strong className="text-rose-700">১টি</strong>
                   </span>

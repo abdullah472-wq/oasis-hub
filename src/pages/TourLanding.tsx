@@ -256,7 +256,7 @@ export default function TourLanding() {
         guardianPhone: guardianPhone.trim(),
         busId: selectedBusId,
         seatNumber: selectedSeat,
-        jerseySize: selectedBranch === "girls" ? "N/A" : jerseySize,
+        jerseySize,
         paymentMethod: (isGuest || isGuardian) && paymentMethod === "free_offer" ? "cash_office" : paymentMethod,
         transactionId: transactionId.trim(),
       });
@@ -323,7 +323,12 @@ export default function TourLanding() {
       `টিকেট নং: ${generatedTicket.ticketNumber}\n` +
       `বাস: ${generatedTicket.busName}\n` +
       `সিট নং: ${generatedTicket.seatNumber}\n` +
-      `${generatedTicket.branch === "girls" ? "মাথার ব্যাজ: ১টি" : `জার্সি: ${generatedTicket.jerseySize}`}\n` +
+      `${
+        generatedTicket.jerseySize === "Head Badge" ||
+        (generatedTicket.branch === "girls" && generatedTicket.jerseySize === "N/A")
+          ? "মাথার ব্যাজ: ১টি"
+          : `জার্সি: ${generatedTicket.jerseySize}`
+      }\n` +
       `গন্তব্য: নন্দন পার্ক, সাভার | তারিখ: ২৮ ডিসেম্বর ২০২৬ (সকাল ৮:০০ টা)`;
 
     if (navigator.share) {
@@ -1074,41 +1079,41 @@ export default function TourLanding() {
                       />
                     </div>
 
-                    {/* Jersey Size Selector for Boys / Head Badge Info for Girls */}
-                    {selectedBranch === "boys" ? (
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-slate-700">
-                          জার্সি / টি-শার্ট সাইজ (T-Shirt Size) *
-                        </Label>
-                        <div className="grid grid-cols-4 gap-2 text-center">
-                          {(["20", "22", "24", "26"] as JerseySize[]).map((size) => (
-                            <button
-                              type="button"
-                              key={size}
-                              onClick={() => setJerseySize(size)}
-                              className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${
-                                jerseySize === size
-                                  ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                              }`}
-                            >
-                              <div className="text-sm font-extrabold">{size}</div>
-                              <div className="text-[9px] font-normal opacity-80">সাইজ {size}</div>
-                            </button>
-                          ))}
-                        </div>
+                    {/* Jersey Size & Head Badge Selector (Independent of Gender) */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-slate-700">
+                        টি-শার্ট সাইজ অথবা মাথার ব্যাজ নির্বাচন করুন *
+                      </Label>
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center">
+                        {(["20", "22", "24", "26"] as JerseySize[]).map((size) => (
+                          <button
+                            type="button"
+                            key={size}
+                            onClick={() => setJerseySize(size)}
+                            className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${
+                              jerseySize === size
+                                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="text-sm font-extrabold">{size}</div>
+                            <div className="text-[9px] font-normal opacity-80">টি-শার্ট {size}</div>
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setJerseySize("Head Badge")}
+                          className={`py-2.5 px-1 rounded-xl text-xs font-bold border transition-all col-span-2 sm:col-span-1 ${
+                            jerseySize === "Head Badge"
+                              ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                              : "bg-white text-slate-700 border-slate-200 hover:bg-rose-50"
+                          }`}
+                        >
+                          <div className="text-sm font-extrabold">🎀 ব্যাজ</div>
+                          <div className="text-[9px] font-normal opacity-80">মাথার ব্যাজ</div>
+                        </button>
                       </div>
-                    ) : (
-                      <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2.5">
-                        <span className="text-lg leading-none">🎀</span>
-                        <div>
-                          <div className="font-bold text-rose-950">মাথার ব্যাজ (Head Badge)</div>
-                          <div className="text-[11px] text-rose-700 mt-0.5">
-                            ছাত্রী / মহিলা শাখার জন্য টি-শার্টের পরিবর্তে স্বয়ংক্রিয়ভাবে ১টি মাথার ব্যাজ গণনা করা হবে।
-                          </div>
-                        </div>
-                      </div>
-                    )}
+                    </div>
 
                     {/* Payment Mode Selection (Hidden for Guests — Guests are Free) */}
                     {isGuest ? (

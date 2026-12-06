@@ -3,7 +3,7 @@ export type TourBookingType = "student" | "guardian" | "guest";
 
 export const BOYS_JERSEY_SIZES = ["20", "22", "24", "26"] as const;
 export type BoysJerseySize = (typeof BOYS_JERSEY_SIZES)[number];
-export type JerseySize = BoysJerseySize | "N/A" | "S" | "M" | "L" | "XL" | "XXL";
+export type JerseySize = BoysJerseySize | "Head Badge" | "N/A" | "S" | "M" | "L" | "XL" | "XXL";
 
 export type TourPaymentStatus = "paid" | "pending" | "free_admission";
 

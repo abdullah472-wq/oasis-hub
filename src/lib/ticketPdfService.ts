@@ -58,7 +58,10 @@ export async function downloadTicketAsPDF(
 function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings): string {
   const isFree = reg.paidAmount === 0 || reg.paymentStatus === "free_admission";
   const genderText = reg.branch === "boys" ? "ছেলে" : "মেয়ে";
-  const showJersey = reg.branch === "boys" && reg.jerseySize && reg.jerseySize !== "N/A";
+  const isHeadBadge =
+    reg.jerseySize === "Head Badge" ||
+    (reg.branch === "girls" && reg.jerseySize === "N/A");
+  const showJersey = !isHeadBadge && reg.jerseySize && reg.jerseySize !== "N/A";
 
   return `
     <div class="ticket-slot">
@@ -110,7 +113,7 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
                 ${
                   showJersey
                     ? `<span>টি-শার্ট: <strong>${reg.jerseySize}</strong></span>`
-                    : reg.branch === "girls"
+                    : isHeadBadge
                     ? `<span>মাথার ব্যাজ: <strong>১টি</strong></span>`
                     : ""
                 }
