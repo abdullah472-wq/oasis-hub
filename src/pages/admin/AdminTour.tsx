@@ -106,6 +106,7 @@ export default function AdminTour() {
   const [offlineBookingType, setOfflineBookingType] = useState<TourBookingType>("student");
   const offlineIsGuest = offlineBookingType === "guest";
   const offlineIsGuardian = offlineBookingType === "guardian";
+  const offlineIsTeacher = offlineBookingType === "teacher";
   const [offlineStudentId, setOfflineStudentId] = useState("");
   const [offlineName, setOfflineName] = useState("");
   const [offlineBranch, setOfflineBranch] = useState<TourBranch>("boys");
@@ -282,6 +283,8 @@ export default function AdminTour() {
           ? offlineClass.trim() || "অতিথি (Guest)"
           : offlineIsGuardian
           ? offlineClass.trim() || "অভিভাবক (Guardian)"
+          : offlineIsTeacher
+          ? offlineClass.trim() || "ওস্তাদ / শিক্ষক (Teacher)"
           : undefined,
         studentId: offlineStudentId.trim(),
         studentNameBn: offlineName.trim(),
@@ -290,12 +293,17 @@ export default function AdminTour() {
           ? offlineClass.trim() || "অতিথি (Guest)"
           : offlineIsGuardian
           ? offlineClass.trim() || "অভিভাবক (Guardian)"
+          : offlineIsTeacher
+          ? offlineClass.trim() || "ওস্তাদ / শিক্ষক (Teacher)"
           : offlineClass.trim(),
         guardianPhone: offlinePhone.trim(),
         busId: offlineBusId,
         seatNumber: offlineSeat,
         jerseySize: offlineJersey,
-        paymentMethod: (offlineIsGuest || offlineIsGuardian) && offlinePayment === "free_offer" ? "cash_office" : offlinePayment,
+        paymentMethod:
+          (offlineIsGuest || offlineIsGuardian || offlineIsTeacher) && offlinePayment === "free_offer"
+            ? "cash_office"
+            : offlinePayment,
       });
 
       if (!res.success) {
@@ -308,6 +316,8 @@ export default function AdminTour() {
           ? "অতিথির সিট বুকিং সফলভাবে যুক্ত হয়েছে!"
           : offlineIsGuardian
           ? "অভিভাবকের সিট বুকিং সফলভাবে যুক্ত হয়েছে!"
+          : offlineIsTeacher
+          ? "ওস্তাদের সিট বুকিং সফলভাবে যুক্ত হয়েছে!"
           : "অফলাইন শিক্ষার্থী সফলভাবে বুকিং তালিকায় যুক্ত হয়েছে!"
       );
       setIsAddStudentOpen(false);
@@ -1191,6 +1201,11 @@ export default function AdminTour() {
                                 অভিভাবক
                               </Badge>
                             )}
+                            {item.bookingType === "teacher" && (
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-teal-50 text-teal-700 border-teal-300">
+                                ওস্তাদ
+                              </Badge>
+                            )}
                           </div>
                         </td>
 
@@ -1260,7 +1275,7 @@ export default function AdminTour() {
                             </Badge>
                           ) : item.paymentStatus === "paid" ? (
                             <Badge className="bg-emerald-500 text-white text-[10px]">
-                              পরিশোধিত (৳১৫০০)
+                              পরিশোধিত (৳{item.paidAmount || (item.bookingType === "teacher" ? 700 : 1500)})
                             </Badge>
                           ) : item.paymentStatus === "free_admission" ? (
                             <Badge className="bg-amber-500 text-white text-[10px]">
@@ -1290,7 +1305,11 @@ export default function AdminTour() {
                                 size="sm"
                                 variant="ghost"
                                 onClick={async () => {
-                                  await updateRegistrationStatus(item.id, "paid", 1500);
+                                  await updateRegistrationStatus(
+                                    item.id,
+                                    "paid",
+                                    item.bookingType === "teacher" ? 700 : 1500
+                                  );
                                   toast.success("পেমেন্ট পরিশোধিত হিসেবে মার্ক করা হয়েছে!");
                                   loadData();
                                 }}
@@ -1451,7 +1470,7 @@ export default function AdminTour() {
             </DialogHeader>
 
             <form onSubmit={handleOfflineStudentSubmit} className="space-y-3.5 pt-2">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button
                   type="button"
                   onClick={() => setOfflineBookingType("student")}
@@ -1480,6 +1499,20 @@ export default function AdminTour() {
                 <button
                   type="button"
                   onClick={() => {
+                    setOfflineBookingType("teacher");
+                    if (offlinePayment === "free_offer") setOfflinePayment("cash_office");
+                  }}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold border ${
+                    offlineBookingType === "teacher"
+                      ? "bg-teal-600 text-white border-teal-600"
+                      : "bg-white text-slate-700 border-slate-200"
+                  }`}
+                >
+                  👨‍🏫 ওস্তাদ (৭০০৳)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setOfflineBookingType("guest");
                     if (offlinePayment === "free_offer") setOfflinePayment("cash_office");
                   }}
@@ -1496,12 +1529,16 @@ export default function AdminTour() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold">
-                    {offlineIsGuest ? "Guest ID (ঐচ্ছিক)" : "Student ID *"}
+                    {offlineIsGuest
+                      ? "Guest ID (ঐচ্ছিক)"
+                      : offlineIsTeacher
+                      ? "Teacher ID (ঐচ্ছিক)"
+                      : "Student ID *"}
                   </Label>
                   <Input
-                    required={!offlineIsGuest}
+                    required={!offlineIsGuest && !offlineIsTeacher}
                     placeholder={
-                      offlineIsGuest ? "ফাঁকা রাখলে অটো হবে" : "e.g. 2026-N042"
+                      offlineIsGuest || offlineIsTeacher ? "ফাঁকা রাখলে অটো হবে" : "e.g. 2026-N042"
                     }
                     value={offlineStudentId}
                     onChange={(e) => setOfflineStudentId(e.target.value)}
@@ -1515,6 +1552,8 @@ export default function AdminTour() {
                       ? "অতিথির নাম *"
                       : offlineIsGuardian
                       ? "অভিভাবকের নাম *"
+                      : offlineIsTeacher
+                      ? "ওস্তাদের নাম *"
                       : "শিক্ষার্থীর নাম *"}
                   </Label>
                   <Input
@@ -1547,11 +1586,13 @@ export default function AdminTour() {
                       ? "পরিচয় / সম্পর্ক"
                       : offlineIsGuardian
                       ? "সম্পর্ক *"
+                      : offlineIsTeacher
+                      ? "পদবি / বিভাগ"
                       : "শ্রেণি / জামাত *"}
                   </Label>
-                  {offlineIsGuest ? (
+                  {offlineIsGuest || offlineIsTeacher ? (
                     <Input
-                      placeholder="e.g. আমন্ত্রিত অতিথি"
+                      placeholder={offlineIsTeacher ? "e.g. হিফজ বিভাগ" : "e.g. আমন্ত্রিত অতিথি"}
                       value={offlineClass}
                       onChange={(e) => setOfflineClass(e.target.value)}
                       className="text-xs h-9"
@@ -1677,11 +1718,15 @@ export default function AdminTour() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="cash_office">নগদ অফিসে জমা</SelectItem>
+                        <SelectItem value="cash_office">
+                          নগদ অফিসে জমা ({offlineIsTeacher ? "৭০০৳" : "১৫০০৳"})
+                        </SelectItem>
                         {offlineBookingType === "student" && (
                           <SelectItem value="free_offer">নতুন ভর্তি (ফ্রি অফার)</SelectItem>
                         )}
-                        <SelectItem value="bkash">বিকাশ / নগদ</SelectItem>
+                        <SelectItem value="bkash">
+                          বিকাশ / নগদ ({offlineIsTeacher ? "৭০০৳" : "১৫০০৳"})
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

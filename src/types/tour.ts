@@ -1,5 +1,5 @@
 export type TourBranch = "boys" | "girls";
-export type TourBookingType = "student" | "guardian" | "guest";
+export type TourBookingType = "student" | "guardian" | "teacher" | "guest";
 
 export const BOYS_JERSEY_SIZES = ["20", "22", "24", "26"] as const;
 export type BoysJerseySize = (typeof BOYS_JERSEY_SIZES)[number];

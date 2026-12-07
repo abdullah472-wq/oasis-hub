@@ -85,6 +85,8 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
                     ? ' <small class="guest-pill">Guest</small>'
                     : reg.bookingType === "guardian"
                     ? ' <small class="guest-pill">Guardian</small>'
+                    : reg.bookingType === "teacher"
+                    ? ' <small class="guest-pill">Teacher</small>'
                     : ""
                 }</span>
               </div>
@@ -109,7 +111,11 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
                 </div>
               </div>
               <div class="meta-line">
-                <span>${reg.isGuest || reg.bookingType === "guardian" ? "ধরন" : "শ্রেণি"}: <strong>${reg.classGrade}</strong></span>
+                <span>${
+                  reg.isGuest || reg.bookingType === "guardian" || reg.bookingType === "teacher"
+                    ? "ধরন"
+                    : "শ্রেণি"
+                }: <strong>${reg.classGrade}</strong></span>
                 ${
                   showJersey
                     ? `<span>টি-শার্ট: <strong>${reg.jerseySize}</strong></span>`
@@ -150,6 +156,8 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
               ? "ফি: ফ্রি (অতিথি)"
               : isFree
               ? "ফি: ফ্রি (ভর্তি অফার)"
+              : reg.bookingType === "teacher"
+              ? "ফি: ৭০০৳ (ওস্তাদ)"
               : "ফি: ১৫০০৳"
           }</div>
         </div>

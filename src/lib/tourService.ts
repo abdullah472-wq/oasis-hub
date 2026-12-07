@@ -342,6 +342,7 @@ export async function registerStudentForTour(
     input.bookingType || (input.isGuest ? "guest" : "student");
   const isGuest = bookingType === "guest";
   const isGuardian = bookingType === "guardian";
+  const isTeacher = bookingType === "teacher";
   const current = getTourRegistrations();
 
   let studentId = (input.studentId || "").trim();
@@ -358,6 +359,11 @@ export async function registerStudentForTour(
   if (isGuest && !studentId) {
     const guestCount = current.filter((r) => r.bookingType === "guest" || r.isGuest).length + 1;
     studentId = `G-${guestCount < 10 ? `0${guestCount}` : guestCount}`;
+  }
+
+  if (isTeacher && !studentId) {
+    const teacherCount = current.filter((r) => r.bookingType === "teacher").length + 1;
+    studentId = `T-${teacherCount < 10 ? `0${teacherCount}` : teacherCount}`;
   }
 
   // Check if this student ID has already registered (for students only)
@@ -417,6 +423,8 @@ export async function registerStudentForTour(
       ? input.guestRelation?.trim() || "অতিথি (Guest)"
       : isGuardian
       ? input.guestRelation?.trim() || "অভিভাবক (Guardian)"
+      : isTeacher
+      ? input.guestRelation?.trim() || "ওস্তাদ / শিক্ষক (Teacher)"
       : input.classGrade.trim(),
     guardianName: input.guardianName?.trim() || undefined,
     guardianPhone: input.guardianPhone.trim(),
@@ -427,7 +435,7 @@ export async function registerStudentForTour(
     paymentStatus,
     paymentMethod: isGuest
       ? "guest_free"
-      : isGuardian && input.paymentMethod === "free_offer"
+      : (isGuardian || isTeacher) && input.paymentMethod === "free_offer"
       ? "cash_office"
       : input.paymentMethod || "cash_office",
     paidAmount,
@@ -471,10 +479,11 @@ export async function updateRegistrationStatus(
   const current = getTourRegistrations();
   const updated = current.map((r) => {
     if (r.id === id) {
+      const defaultFee = r.bookingType === "teacher" ? 700 : 1500;
       return {
         ...r,
         paymentStatus,
-        paidAmount: paidAmount !== undefined ? paidAmount : paymentStatus === "paid" ? 1500 : r.paidAmount,
+        paidAmount: paidAmount !== undefined ? paidAmount : paymentStatus === "paid" ? defaultFee : r.paidAmount,
       };
     }
     return r;
@@ -574,7 +583,7 @@ export function calculateTourStats(registrations?: TourRegistration[]): TourStat
 
     if (item.paymentStatus === "paid") {
       totalPaid++;
-      totalAmount += item.paidAmount || 1500;
+      totalAmount += item.paidAmount || (item.bookingType === "teacher" ? 700 : 1500);
     } else if (item.paymentStatus === "free_admission") {
       totalFree++;
     } else {

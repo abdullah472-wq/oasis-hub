@@ -74,6 +74,7 @@ export default function TourLanding() {
   const [bookingType, setBookingType] = useState<TourBookingType>("student");
   const isGuest = bookingType === "guest";
   const isGuardian = bookingType === "guardian";
+  const isTeacher = bookingType === "teacher";
   const [guestRelation, setGuestRelation] = useState("");
   const [studentId, setStudentId] = useState("");
   const [studentNameBn, setStudentNameBn] = useState("");
@@ -209,6 +210,8 @@ export default function TourLanding() {
           ? "অতিথির নাম বাংলায় প্রদান করুন!"
           : isGuardian
           ? "অভিভাবকের নাম বাংলায় প্রদান করুন!"
+          : isTeacher
+          ? "ওস্তাদ / শিক্ষকের নাম বাংলায় প্রদান করুন!"
           : "শিক্ষার্থীর নাম বাংলায় প্রদান করুন!"
       );
       return;
@@ -220,7 +223,13 @@ export default function TourLanding() {
     }
 
     if (!guardianPhone.trim()) {
-      toast.error(isGuest ? "অতিথির মোবাইল নম্বর প্রদান করুন!" : "অভিভাবকের মোবাইল নম্বর প্রদান করুন!");
+      toast.error(
+        isGuest
+          ? "অতিথির মোবাইল নম্বর প্রদান করুন!"
+          : isTeacher
+          ? "ওস্তাদ / শিক্ষকের মোবাইল নম্বর প্রদান করুন!"
+          : "অভিভাবকের মোবাইল নম্বর প্রদান করুন!"
+      );
       return;
     }
 
@@ -243,6 +252,8 @@ export default function TourLanding() {
           ? guestRelation.trim() || "অতিথি (Guest)"
           : isGuardian
           ? guestRelation.trim() || "অভিভাবক (Guardian)"
+          : isTeacher
+          ? guestRelation.trim() || "ওস্তাদ / শিক্ষক (Teacher)"
           : undefined,
         studentId: studentId.trim(),
         studentNameBn: studentNameBn.trim(),
@@ -251,13 +262,15 @@ export default function TourLanding() {
           ? guestRelation.trim() || "অতিথি (Guest)"
           : isGuardian
           ? guestRelation.trim() || "অভিভাবক (Guardian)"
+          : isTeacher
+          ? guestRelation.trim() || "ওস্তাদ / শিক্ষক (Teacher)"
           : classGrade.trim(),
         guardianName: guardianName.trim(),
         guardianPhone: guardianPhone.trim(),
         busId: selectedBusId,
         seatNumber: selectedSeat,
         jerseySize,
-        paymentMethod: (isGuest || isGuardian) && paymentMethod === "free_offer" ? "cash_office" : paymentMethod,
+        paymentMethod: (isGuest || isGuardian || isTeacher) && paymentMethod === "free_offer" ? "cash_office" : paymentMethod,
         transactionId: transactionId.trim(),
       });
 
@@ -812,12 +825,12 @@ export default function TourLanding() {
 
                 <CardContent className="p-6">
                   <form onSubmit={handleBookingSubmit} className="space-y-4">
-                    {/* BOOKING TYPE: STUDENT, GUARDIAN, OR GUEST */}
+                    {/* BOOKING TYPE: STUDENT, GUARDIAN, TEACHER, OR GUEST */}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold text-slate-700">
                         বুকিংয়ের ধরন নির্বাচন করুন *
                       </Label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <button
                           type="button"
                           onClick={() => setBookingType("student")}
@@ -846,6 +859,23 @@ export default function TourLanding() {
                         >
                           <span>👨‍👩‍👧</span>
                           <span>অভিভাবক</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBookingType("teacher");
+                            if (paymentMethod === "free_offer") {
+                              setPaymentMethod("cash_office");
+                            }
+                          }}
+                          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-xs font-bold transition-all ${
+                            bookingType === "teacher"
+                              ? "bg-teal-600 text-white border-teal-600 shadow-sm"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span>👨‍🏫</span>
+                          <span>ওস্তাদ (৭০০৳)</span>
                         </button>
                         <button
                           type="button"
@@ -943,6 +973,22 @@ export default function TourLanding() {
                           ✓ অভিভাবক হিসেবে সিট বুকিং ফি জনপ্রতি ১,৫০০৳। পুরুষ অভিভাবক ছাত্র বাসে এবং মহিলা অভিভাবক ছাত্রী বাসে সিট নিতে পারবেন।
                         </p>
                       </div>
+                    ) : bookingType === "teacher" ? (
+                      <div className="space-y-1.5 p-3.5 rounded-2xl bg-teal-50/70 border border-teal-200">
+                        <Label htmlFor="guestRelation" className="text-xs font-bold text-slate-800">
+                          পদবি / বিভাগ (ঐচ্ছিক)
+                        </Label>
+                        <Input
+                          id="guestRelation"
+                          placeholder="e.g. হিফজ বিভাগ / সহকারী শিক্ষক"
+                          value={guestRelation}
+                          onChange={(e) => setGuestRelation(e.target.value)}
+                          className="bg-white border-teal-200"
+                        />
+                        <p className="text-[11px] text-teal-800">
+                          ✓ ওস্তাদ / শিক্ষকদের জন্য সফর ফি হাফ (জনপ্রতি <strong>৭০০৳</strong>)। পুরুষ ওস্তাদ ছাত্র বাসে এবং মহিলা শিক্ষিকা ছাত্রী বাসে সিট নিতে পারবেন।
+                        </p>
+                      </div>
                     ) : (
                       <div className="space-y-1.5 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200">
                         <Label htmlFor="guestRelation" className="text-xs font-bold text-slate-800">
@@ -961,20 +1007,22 @@ export default function TourLanding() {
                       </div>
                     )}
 
-                    {/* Student / Guardian / Guest Name */}
+                    {/* Student / Guardian / Teacher / Guest Name */}
                     <div className="space-y-1.5">
                       <Label htmlFor="studentName" className="text-xs font-semibold text-slate-700">
                         {isGuest
                           ? "অতিথির নাম (বাংলায়) *"
                           : isGuardian
                           ? "অভিভাবকের নাম (বাংলায়) *"
+                          : isTeacher
+                          ? "ওস্তাদ / শিক্ষকের নাম (বাংলায়) *"
                           : "শিক্ষার্থীর নাম (বাংলায়) *"}
                       </Label>
                       <Input
                         id="studentName"
                         required
                         placeholder={
-                          isGuest || isGuardian ? "e.g. মোঃ করিম সাহেব" : "e.g. মোঃ আব্দুল্লাহ"
+                          isGuest || isGuardian || isTeacher ? "e.g. মাওলানা মোঃ করিম সাহেব" : "e.g. মোঃ আব্দুল্লাহ"
                         }
                         value={studentNameBn}
                         onChange={(e) => setStudentNameBn(e.target.value)}
@@ -984,7 +1032,7 @@ export default function TourLanding() {
                     {/* Gender / লিঙ্গ (ছেলে / মেয়ে) */}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold text-slate-700">
-                        {isGuardian || isGuest
+                        {isGuardian || isTeacher || isGuest
                           ? "লিঙ্গ ও বাস শাখা নির্বাচন করুন (পুরুষ / মহিলা) *"
                           : "শিক্ষার্থীর লিঙ্গ (ছেলে / মেয়ে) *"}
                       </Label>
@@ -1002,7 +1050,7 @@ export default function TourLanding() {
                           }`}
                         >
                           <span className="text-base">👦</span>
-                          <span>{isGuardian || isGuest ? "পুরুষ (ছাত্র বাস)" : "ছাত্র (ছেলে)"}</span>
+                          <span>{isGuardian || isTeacher || isGuest ? "পুরুষ (ছাত্র বাস)" : "ছাত্র (ছেলে)"}</span>
                         </button>
                         <button
                           type="button"
@@ -1017,7 +1065,7 @@ export default function TourLanding() {
                           }`}
                         >
                           <span className="text-base">👧</span>
-                          <span>{isGuardian || isGuest ? "মহিলা (ছাত্রী বাস)" : "ছাত্রী (মেয়ে)"}</span>
+                          <span>{isGuardian || isTeacher || isGuest ? "মহিলা (ছাত্রী বাস)" : "ছাত্রী (মেয়ে)"}</span>
                         </button>
                       </div>
                       <p className="text-[11px] text-slate-500">
@@ -1064,10 +1112,14 @@ export default function TourLanding() {
                       </div>
                     )}
 
-                    {/* Guardian / Guest Mobile Number */}
+                    {/* Guardian / Teacher / Guest Mobile Number */}
                     <div className="space-y-1.5">
                       <Label htmlFor="guardianPhone" className="text-xs font-semibold text-slate-700">
-                        {isGuest ? "অতিথির মোবাইল নম্বর *" : "অভিভাবকের মোবাইল নম্বর *"}
+                        {isGuest
+                          ? "অতিথির মোবাইল নম্বর *"
+                          : isTeacher
+                          ? "ওস্তাদ / শিক্ষকের মোবাইল নম্বর *"
+                          : "অভিভাবকের মোবাইল নম্বর *"}
                       </Label>
                       <Input
                         id="guardianPhone"
@@ -1139,7 +1191,9 @@ export default function TourLanding() {
                           />
                           <div>
                             <span className="font-bold text-slate-800">মাদরাসা অফিসে নগদ প্রদান করব</span>
-                            <span className="block text-[11px] text-slate-500">বুকিং নিশ্চিত করতে অফিসে ১,৫০০৳ জমা দিন</span>
+                            <span className="block text-[11px] text-slate-500">
+                              বুকিং নিশ্চিত করতে অফিসে {isTeacher ? "৭০০৳ (ওস্তাদ হাফ ফি)" : "১,৫০০৳"} জমা দিন
+                            </span>
                           </div>
                         </label>
 
@@ -1169,7 +1223,9 @@ export default function TourLanding() {
                           />
                           <div>
                             <span className="font-bold text-slate-800">বিকাশ / নগদ নম্বরে ফি পাঠিয়েছি</span>
-                            <span className="block text-[11px] text-slate-500">অফিশিয়াল বিকাশ: 01820811511</span>
+                            <span className="block text-[11px] text-slate-500">
+                              অফিশিয়াল বিকাশ: 01820811511 ({isTeacher ? "৭০০৳" : "১,৫০০৳"})
+                            </span>
                           </div>
                         </label>
                       </div>

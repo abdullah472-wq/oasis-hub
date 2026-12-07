@@ -142,7 +142,11 @@ export default function TourTicketCard({
               {/* Line 4: Grade, Jersey, Ticket No (Compact helpful info) */}
               <div className="pt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
                 <span>
-                  {registration.isGuest || registration.bookingType === "guardian" ? "ধরন" : "শ্রেণি"}:{" "}
+                  {registration.isGuest ||
+                  registration.bookingType === "guardian" ||
+                  registration.bookingType === "teacher"
+                    ? "ধরন"
+                    : "শ্রেণি"}:{" "}
                   <strong className="text-slate-800">{registration.classGrade}</strong>
                 </span>
                 {showJersey ? (
@@ -225,6 +229,8 @@ export default function TourTicketCard({
               ? "ফি: ফ্রি (অতিথি)"
               : isFree
               ? "ফি: ফ্রি (ভর্তি অফার)"
+              : registration.bookingType === "teacher"
+              ? "ফি: ৭০০৳ (ওস্তাদ)"
               : "ফি: ১৫০০৳"}
           </div>
         </div>
