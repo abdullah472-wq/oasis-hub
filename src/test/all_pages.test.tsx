@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, it } from "vitest";
 import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -25,6 +25,7 @@ import Contact from "@/pages/Contact";
 import NotFound from "@/pages/NotFound";
 import Sitemap from "@/pages/Sitemap";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
+import TourLanding from "@/pages/TourLanding";
 
 const queryClient = new QueryClient();
 
@@ -60,4 +61,10 @@ describe("All Public Pages Rendering", () => {
   it("renders NotFound", () => { render(wrap(<NotFound />)); });
   it("renders Sitemap", () => { render(wrap(<Sitemap />)); });
   it("renders PrivacyPolicy", () => { render(wrap(<PrivacyPolicy />)); });
+  it("renders the five back-row seats on TourLanding", async () => {
+    render(wrap(<TourLanding />));
+    for (const seat of ["K1", "K2", "K3", "K4", "K5"]) {
+      await screen.findByText(seat);
+    }
+  });
 });

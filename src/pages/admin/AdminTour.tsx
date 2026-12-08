@@ -96,7 +96,7 @@ export default function AdminTour() {
   const [editingBus, setEditingBus] = useState<TourBus | null>(null);
   const [newBusName, setNewBusName] = useState("");
   const [newBusBranch, setNewBusBranch] = useState<TourBranch>("boys");
-  const [newBusSeats, setNewBusSeats] = useState(40);
+  const [newBusSeats, setNewBusSeats] = useState(45);
   const [newBusDriver, setNewBusDriver] = useState("");
   const [newBusPhone, setNewBusPhone] = useState("");
   const [newBusPlate, setNewBusPlate] = useState("");
@@ -180,7 +180,7 @@ export default function AdminTour() {
     setEditingBus(null);
     setNewBusName("");
     setNewBusBranch("boys");
-    setNewBusSeats(40);
+    setNewBusSeats(45);
     setNewBusDriver("");
     setNewBusPhone("");
     setNewBusPlate("");
@@ -191,7 +191,7 @@ export default function AdminTour() {
     setEditingBus(bus);
     setNewBusName(bus.name || "");
     setNewBusBranch(bus.branch);
-    setNewBusSeats(bus.totalSeats || 40);
+    setNewBusSeats(bus.totalSeats || 45);
     setNewBusDriver(bus.driverName || "");
     setNewBusPhone(bus.driverPhone || "");
     setNewBusPlate(bus.busNumberPlate || "");
@@ -204,7 +204,7 @@ export default function AdminTour() {
     try {
       if (editingBus) {
         const bookedOnBus = registrations.filter((r) => r.busId === editingBus.id).length;
-        const requestedSeats = Number(newBusSeats) || 40;
+        const requestedSeats = Number(newBusSeats) || 45;
         if (requestedSeats < bookedOnBus) {
           toast.error(`এই বাসে ইতিমধ্যে ${bookedOnBus}টি সিট বুক করা আছে। আসন সংখ্যা এর কম হতে পারবে না।`);
           return;
@@ -222,7 +222,7 @@ export default function AdminTour() {
         await addTourBus({
           name: newBusName,
           branch: newBusBranch,
-          totalSeats: Number(newBusSeats) || 40,
+          totalSeats: Number(newBusSeats) || 45,
           driverName: newBusDriver,
           driverPhone: newBusPhone,
           busNumberPlate: newBusPlate,
@@ -899,7 +899,7 @@ export default function AdminTour() {
               {buses.length} <span className="text-xs font-normal text-muted-foreground">টি</span>
             </div>
             <div className="text-[11px] text-muted-foreground mt-1">
-              মোট আসন: {buses.reduce((acc, b) => acc + (b.totalSeats || 40), 0)} টি
+              মোট আসন: {buses.reduce((acc, b) => acc + (b.totalSeats || 45), 0)} টি
             </div>
           </Card>
         </div>
@@ -1008,7 +1008,7 @@ export default function AdminTour() {
                 {buses.map((bus) => {
                   const busRegs = registrations.filter((r) => r.busId === bus.id);
                   const bookedCount = busRegs.length;
-                  const totalSeats = bus.totalSeats || 40;
+                  const totalSeats = bus.totalSeats || 45;
                   const remainingSeats = Math.max(0, totalSeats - bookedCount);
                   const isFull = remainingSeats === 0;
 

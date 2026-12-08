@@ -37,7 +37,7 @@ export const INITIAL_BUSES: TourBus[] = [
     id: "bus-boys-01",
     name: "বাস নং ০১ (ছাত্র শাখা - Boys Bus)",
     branch: "boys",
-    totalSeats: 40,
+    totalSeats: 45,
     driverName: "মোঃ রফিকুল ইসলাম",
     driverPhone: "01820811511",
     busNumberPlate: "ঢাকা মেট্রো-ব ১১-২২৩৩",
@@ -48,7 +48,7 @@ export const INITIAL_BUSES: TourBus[] = [
     id: "bus-girls-01",
     name: "বাস নং ০২ (ছাত্রী শাখা - Girls Bus)",
     branch: "girls",
-    totalSeats: 40,
+    totalSeats: 45,
     driverName: "মোঃ আনিসুর রহমান",
     driverPhone: "01581818368",
     busNumberPlate: "ঢাকা মেট্রো-ব ৪৪-৫৫৬৬",
@@ -70,7 +70,13 @@ export function getTourBuses(): TourBus[] {
       return INITIAL_BUSES;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_BUSES;
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed.map((bus: TourBus) => ({
+        ...bus,
+        totalSeats: bus.totalSeats === 40 ? 45 : (bus.totalSeats || 45),
+      }));
+    }
+    return INITIAL_BUSES;
   } catch {
     return INITIAL_BUSES;
   }
@@ -97,7 +103,7 @@ export async function addTourBus(
     id: `bus-${busData.branch}-${Date.now()}`,
     name: busData.name?.trim() || `বাস নং ${busNumberEn} (${branchLabel})`,
     branch: busData.branch,
-    totalSeats: busData.totalSeats || 40,
+    totalSeats: busData.totalSeats || 45,
     driverName: busData.driverName?.trim() || undefined,
     driverPhone: busData.driverPhone?.trim() || undefined,
     busNumberPlate: busData.busNumberPlate?.trim() || undefined,
@@ -212,7 +218,8 @@ export async function deleteTourBus(busId: string): Promise<boolean> {
 // =================== SEAT MATRIX GENERATOR ===================
 
 /**
- * Generates an interactive 40-seat 2x2 bus layout with rows A through J.
+ * Generates a 45-seat bus layout: 40 seats in rows A through J,
+ * plus 5 seats in a single back row.
  * Front rows A1 and A2 are optionally reserved for Ostaad / Staff.
  */
 export function generateBusSeatMatrix(busId: string): TourSeat[] {
@@ -278,6 +285,20 @@ export function generateBusSeatMatrix(busId: string): TourSeat[] {
       isReservedForStaff: false,
       bookedByStudentId: reg4?.studentId,
       bookedByStudentName: reg4?.studentNameBn,
+    });
+  }
+
+  for (let seat = 1; seat <= 5; seat++) {
+    const seatNumber = `K${seat}`;
+    const reg = bookedSeatMap.get(seatNumber);
+    seats.push({
+      seatNumber,
+      row: "K",
+      position: "back_row",
+      isBooked: Boolean(reg),
+      isReservedForStaff: false,
+      bookedByStudentId: reg?.studentId,
+      bookedByStudentName: reg?.studentNameBn,
     });
   }
 

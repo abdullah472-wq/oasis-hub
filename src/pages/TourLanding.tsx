@@ -710,12 +710,13 @@ export default function TourLanding() {
 
                     {/* 2x2 Seat Layout Grid */}
                     <div className="space-y-2.5">
-                      {["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"].map((row) => {
+                      {["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"].map((row) => {
                         const rowSeats = seats.filter((s) => s.row === row);
                         const s1 = rowSeats.find((s) => s.seatNumber === `${row}1`);
                         const s2 = rowSeats.find((s) => s.seatNumber === `${row}2`);
                         const s3 = rowSeats.find((s) => s.seatNumber === `${row}3`);
                         const s4 = rowSeats.find((s) => s.seatNumber === `${row}4`);
+                        const s5 = rowSeats.find((s) => s.seatNumber === `${row}5`);
 
                         const renderSeatBtn = (seat?: TourSeat) => {
                           if (!seat) return <div className="min-w-[44px] sm:min-w-[54px] h-11 sm:h-12" />;
@@ -758,6 +759,16 @@ export default function TourLanding() {
                             </button>
                           );
                         };
+
+                        if (row === "K") {
+                          return (
+                            <div key={row} className="flex items-center justify-center gap-1.5 sm:gap-2 pt-1">
+                              {[s1, s2, s3, s4, s5].map((seat) =>
+                                renderSeatBtn(seat)
+                              )}
+                            </div>
+                          );
+                        }
 
                         return (
                           <div key={row} className="flex items-center justify-between">

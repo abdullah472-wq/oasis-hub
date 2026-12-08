@@ -11,7 +11,7 @@ export interface TourBus {
   id: string;
   name: string; // e.g., "বাস নং ০১ (ছাত্র শাখা)"
   branch: TourBranch;
-  totalSeats: number; // default 40
+  totalSeats: number; // default 45
   driverName?: string;
   driverPhone?: string;
   busNumberPlate?: string;
