@@ -339,7 +339,7 @@ export default function TourLanding() {
       `${
         generatedTicket.jerseySize === "Head Badge" ||
         (generatedTicket.branch === "girls" && generatedTicket.jerseySize === "N/A")
-          ? "মাথার ব্যাজ: ১টি"
+          ? "ক্যাপ: ১টি"
           : `জার্সি: ${generatedTicket.jerseySize}`
       }\n` +
       `গন্তব্য: নন্দন পার্ক, সাভার | তারিখ: ২৮ ডিসেম্বর ২০২৬ (সকাল ৮:০০ টা)`;
@@ -1142,10 +1142,10 @@ export default function TourLanding() {
                       />
                     </div>
 
-                    {/* Jersey Size & Head Badge Selector (Independent of Gender) */}
+                    {/* Jersey Size & Cap Selector (Independent of Gender) */}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold text-slate-700">
-                        টি-শার্ট সাইজ অথবা মাথার ব্যাজ নির্বাচন করুন *
+                        টি-শার্ট সাইজ অথবা ক্যাপ নির্বাচন করুন *
                       </Label>
                       <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center">
                         {(["20", "22", "24", "26"] as JerseySize[]).map((size) => (
@@ -1172,8 +1172,8 @@ export default function TourLanding() {
                               : "bg-white text-slate-700 border-slate-200 hover:bg-rose-50"
                           }`}
                         >
-                          <div className="text-sm font-extrabold">🎀 ব্যাজ</div>
-                          <div className="text-[9px] font-normal opacity-80">মাথার ব্যাজ</div>
+                          <div className="text-sm font-extrabold">🎀 ক্যাপ</div>
+                          <div className="text-[9px] font-normal opacity-80">ক্যাপ</div>
                         </button>
                       </div>
                     </div>

@@ -342,14 +342,14 @@ export default function AdminTour() {
       stats.jerseyBreakdown["26"];
 
     const text = `*আননূর তাহফিজুল কুরআন মাদ্রাসা - শিক্ষা সফর ২০২৬*\n` +
-      `*টি-শার্ট / জার্সি ও মাথার ব্যাজের সারসংক্ষেপ:*\n` +
+      `*টি-শার্ট / জার্সি ও ক্যাপের সারসংক্ষেপ:*\n` +
       `• সাইজ ২০ (20): ${stats.jerseyBreakdown["20"]} টি\n` +
       `• সাইজ ২২ (22): ${stats.jerseyBreakdown["22"]} টি\n` +
       `• সাইজ ২৪ (24): ${stats.jerseyBreakdown["24"]} টি\n` +
       `• সাইজ ২৬ (26): ${stats.jerseyBreakdown["26"]} টি\n` +
       `-------------------------\n` +
       `*সর্বমোট টি-শার্ট:* ${totalBoysJerseys} টি\n` +
-      `🎀 *মোট মাথার ব্যাজ:* ${stats.headBadgeCount} টি`;
+      `🎀 *মোট ক্যাপ:* ${stats.headBadgeCount} টি`;
 
     navigator.clipboard.writeText(text);
     setCopiedJersey(true);
@@ -442,7 +442,7 @@ export default function AdminTour() {
                   ${p.isGuest ? '<span class="guest-tag">Guest</span>' : ""}
                 </td>
                 <td>${p.classGrade}</td>
-                <td style="text-align:center; font-weight:700;">${p.jerseySize && p.jerseySize !== "N/A" ? p.jerseySize : "—"}</td>
+                <td style="text-align:center; font-weight:700;">${(p.jerseySize === "Head Badge" || (p.branch === "girls" && p.jerseySize === "N/A")) ? "🎀 ক্যাপ" : (p.jerseySize && p.jerseySize !== "N/A" ? p.jerseySize : "—")}</td>
                 <td style="font-family:monospace;">${p.guardianPhone}</td>
                 <td class="check-cell"><span class="checkbox"></span></td>
                 <td class="check-cell"><span class="checkbox"></span></td>
@@ -722,7 +722,7 @@ export default function AdminTour() {
       `"${r.classGrade}"`,
       `"${r.busName}"`,
       r.seatNumber,
-      r.jerseySize,
+      r.jerseySize === "Head Badge" ? "Cap (ক্যাপ)" : r.jerseySize,
       `"${r.guardianPhone}"`,
       r.paymentStatus === "paid" ? "পরিশোধিত" : r.paymentStatus === "free_admission" ? "ফ্রি অফার" : "পেন্ডিং",
       r.paidAmount || 0,
@@ -911,10 +911,10 @@ export default function AdminTour() {
               <div>
                 <CardTitle className="text-base font-bold flex items-center gap-2">
                   <Shirt className="w-4 h-4 text-blue-600" />
-                  <span>জার্সি ও মাথার ব্যাজের হিসাব</span>
+                  <span>জার্সি ও ক্যাপের হিসাব</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  ছাত্রদের টি-শার্ট ও ছাত্রীদের মাথার ব্যাজের স্বয়ংক্রিয় গণনা
+                  ছাত্রদের টি-শার্ট ও ছাত্রীদের ক্যাপের স্বয়ংক্রিয় গণনা
                 </CardDescription>
               </div>
 
@@ -957,7 +957,7 @@ export default function AdminTour() {
                   <span className="text-lg font-black text-foreground">{stats.jerseyBreakdown["26"]}</span>
                 </div>
                 <div className="bg-rose-50/70 p-2.5 rounded-2xl border border-rose-200/80 col-span-2 sm:col-span-1">
-                  <span className="text-[10px] text-rose-700 block font-bold">🎀 ব্যাজ</span>
+                  <span className="text-[10px] text-rose-700 block font-bold">🎀 ক্যাপ</span>
                   <span className="text-lg font-black text-rose-700">{stats.headBadgeCount}</span>
                 </div>
               </div>
@@ -970,7 +970,7 @@ export default function AdminTour() {
               </div>
 
               <div className="p-3 rounded-2xl bg-rose-50/70 border border-rose-200/70 text-xs text-rose-900 flex items-center justify-between">
-                <span>🎀 মোট মাথার ব্যাজ:</span>
+                <span>🎀 মোট ক্যাপ:</span>
                 <strong className="text-sm font-bold text-rose-700">
                   {stats.headBadgeCount} টি
                 </strong>
@@ -1170,7 +1170,7 @@ export default function AdminTour() {
                       <th className="py-3 px-4">শাখা</th>
                       <th className="py-3 px-4">শ্রেণি</th>
                       <th className="py-3 px-4">বাস ও সিট</th>
-                      <th className="py-3 px-4">জার্সি / ব্যাজ</th>
+                      <th className="py-3 px-4">জার্সি / ক্যাপ</th>
                       <th className="py-3 px-4">অভিভাবক ও ফোন</th>
                       <th className="py-3 px-4">পেমেন্ট</th>
                       <th className="py-3 px-4 text-right">অ্যাকশন</th>
@@ -1236,7 +1236,7 @@ export default function AdminTour() {
                           {item.jerseySize === "Head Badge" ||
                           (item.branch === "girls" && item.jerseySize === "N/A") ? (
                             <Badge variant="outline" className="text-[10px] bg-rose-50 text-rose-700 border-rose-200 font-semibold">
-                              মাথার ব্যাজ
+                              ক্যাপ
                             </Badge>
                           ) : item.jerseySize === "N/A" ? (
                             <span className="text-muted-foreground font-normal">—</span>
@@ -1691,7 +1691,7 @@ export default function AdminTour() {
 
               <div className="grid gap-3 grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">টি-শার্ট / মাথার ব্যাজ</Label>
+                  <Label className="text-xs font-semibold">টি-শার্ট / ক্যাপ</Label>
                   <Select value={offlineJersey} onValueChange={(val: JerseySize) => setOfflineJersey(val)}>
                     <SelectTrigger className="text-xs h-9">
                       <SelectValue />
@@ -1701,7 +1701,7 @@ export default function AdminTour() {
                       <SelectItem value="22">টি-শার্ট সাইজ 22</SelectItem>
                       <SelectItem value="24">টি-শার্ট সাইজ 24</SelectItem>
                       <SelectItem value="26">টি-শার্ট সাইজ 26</SelectItem>
-                      <SelectItem value="Head Badge">🎀 মাথার ব্যাজ</SelectItem>
+                      <SelectItem value="Head Badge">🎀 ক্যাপ</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

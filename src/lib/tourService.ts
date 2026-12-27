@@ -566,7 +566,7 @@ export interface TourStats {
   boysCount: number;
   girlsCount: number;
   jerseyBreakdown: Record<"20" | "22" | "24" | "26", number>;
-  headBadgeCount: number;
+  headBadgeCount: number; // count of "Head Badge" (cap) selections
 }
 
 export function calculateTourStats(registrations?: TourRegistration[]): TourStats {
@@ -586,7 +586,7 @@ export function calculateTourStats(registrations?: TourRegistration[]): TourStat
   let totalAmount = 0;
   let boys = 0;
   let girls = 0;
-  let headBadges = 0;
+  let headBadges = 0; // cap ("Head Badge" value) count
 
   for (const item of list) {
     if (item.jerseySize && item.jerseySize in jerseyMap) {

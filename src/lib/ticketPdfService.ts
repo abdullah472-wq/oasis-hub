@@ -120,7 +120,7 @@ function renderCompactTicketHtml(reg: TourRegistration, settings: TourSettings):
                   showJersey
                     ? `<span>টি-শার্ট: <strong>${reg.jerseySize}</strong></span>`
                     : isHeadBadge
-                    ? `<span>মাথার ব্যাজ: <strong>১টি</strong></span>`
+                    ? `<span>ক্যাপ: <strong>১টি</strong></span>`
                     : ""
                 }
                 <span>টিকেট: <strong class="mono">${reg.ticketNumber}</strong></span>

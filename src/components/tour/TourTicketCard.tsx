@@ -155,7 +155,7 @@ export default function TourTicketCard({
                   </span>
                 ) : isHeadBadge ? (
                   <span>
-                    মাথার ব্যাজ: <strong className="text-rose-700">১টি</strong>
+                    ক্যাপ: <strong className="text-rose-700">১টি</strong>
                   </span>
                 ) : null}
                 <span>
