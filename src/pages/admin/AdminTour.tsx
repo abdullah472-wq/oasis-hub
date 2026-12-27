@@ -421,7 +421,7 @@ export default function AdminTour() {
               <th style="width: 72px;">আইডি নং</th>
               <th>যাত্রীর নাম</th>
               <th style="width: 84px;">শ্রেণি / ধরন</th>
-              <th style="width: 62px; text-align:center;">টি-শার্ট / হেড ব্যাজ</th>
+              <th style="width: 58px; text-align:center;">টি-শার্ট / ক্যাপ</th>
               <th style="width: 86px;">মোবাইল নম্বর</th>
               <th class="check-head" style="width: 48px; text-align:center;">টিকিট</th>
               <th class="check-head" style="width: 60px; text-align:center;">দুপুরের খাবার</th>
