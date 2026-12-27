@@ -416,17 +416,17 @@ export default function AdminTour() {
         <table>
           <thead>
             <tr>
-              <th style="width: 30px; text-align:center;">ক্রম</th>
-              <th style="width: 40px; text-align:center;">সিট</th>
-              <th style="width: 82px;">আইডি নং</th>
+              <th style="width: 28px; text-align:center;">ক্রম</th>
+              <th style="width: 38px; text-align:center;">সিট</th>
+              <th style="width: 72px;">আইডি নং</th>
               <th>যাত্রীর নাম</th>
-              <th style="width: 92px;">শ্রেণি / ধরন</th>
-              ${bus.branch === "boys" ? '<th style="width: 48px; text-align:center;">টি-শার্ট</th>' : ""}
-              <th style="width: 92px;">মোবাইল নম্বর</th>
-              <th class="check-head" style="width: 56px; text-align:center;">টিকিট</th>
-              <th class="check-head" style="width: 66px; text-align:center;">দুপুরের খাবার</th>
-              <th class="check-head" style="width: 46px; text-align:center;">যাওয়া</th>
-              <th class="check-head" style="width: 46px; text-align:center;">আসা</th>
+              <th style="width: 84px;">শ্রেণি / ধরন</th>
+              <th style="width: 62px; text-align:center;">টি-শার্ট / হেড ব্যাজ</th>
+              <th style="width: 86px;">মোবাইল নম্বর</th>
+              <th class="check-head" style="width: 48px; text-align:center;">টিকিট</th>
+              <th class="check-head" style="width: 60px; text-align:center;">দুপুরের খাবার</th>
+              <th class="check-head" style="width: 42px; text-align:center;">যাওয়া</th>
+              <th class="check-head" style="width: 42px; text-align:center;">আসা</th>
             </tr>
           </thead>
           <tbody>
@@ -442,11 +442,7 @@ export default function AdminTour() {
                   ${p.isGuest ? '<span class="guest-tag">Guest</span>' : ""}
                 </td>
                 <td>${p.classGrade}</td>
-                ${
-                  bus.branch === "boys"
-                    ? `<td style="text-align:center; font-weight:700;">${p.jerseySize && p.jerseySize !== "N/A" ? p.jerseySize : "—"}</td>`
-                    : ""
-                }
+                <td style="text-align:center; font-weight:700;">${p.jerseySize && p.jerseySize !== "N/A" ? p.jerseySize : "—"}</td>
                 <td style="font-family:monospace;">${p.guardianPhone}</td>
                 <td class="check-cell"><span class="checkbox"></span></td>
                 <td class="check-cell"><span class="checkbox"></span></td>
