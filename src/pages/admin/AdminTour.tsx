@@ -416,16 +416,17 @@ export default function AdminTour() {
         <table>
           <thead>
             <tr>
-              <th style="width: 34px; text-align:center;">ক্রম</th>
-              <th style="width: 48px; text-align:center;">সিট</th>
+              <th style="width: 30px; text-align:center;">ক্রম</th>
+              <th style="width: 40px; text-align:center;">সিট</th>
               <th style="width: 82px;">আইডি নং</th>
               <th>যাত্রীর নাম</th>
-              <th style="width: 115px;">শ্রেণি / ধরন</th>
-              ${bus.branch === "boys" ? '<th style="width: 56px; text-align:center;">টি-শার্ট</th>' : ""}
-              <th style="width: 98px;">মোবাইল নম্বর</th>
-              <th style="width: 72px; text-align:center;">পেমেন্ট</th>
-              <th style="width: 52px; text-align:center;">যাওয়া</th>
-              <th style="width: 52px; text-align:center;">আসা</th>
+              <th style="width: 92px;">শ্রেণি / ধরন</th>
+              ${bus.branch === "boys" ? '<th style="width: 48px; text-align:center;">টি-শার্ট</th>' : ""}
+              <th style="width: 92px;">মোবাইল নম্বর</th>
+              <th class="check-head" style="width: 56px; text-align:center;">টিকিট</th>
+              <th class="check-head" style="width: 66px; text-align:center;">দুপুরের খাবার</th>
+              <th class="check-head" style="width: 46px; text-align:center;">যাওয়া</th>
+              <th class="check-head" style="width: 46px; text-align:center;">আসা</th>
             </tr>
           </thead>
           <tbody>
@@ -447,13 +448,10 @@ export default function AdminTour() {
                     : ""
                 }
                 <td style="font-family:monospace;">${p.guardianPhone}</td>
-                <td style="text-align:center;">
-                  <span class="status ${p.paymentStatus}">
-                    ${p.paymentStatus === "paid" ? "পরিশোধিত" : p.paymentStatus === "free_admission" ? "ফ্রি অফার" : "বাকি"}
-                  </span>
-                </td>
-                <td style="text-align:center;"><span class="checkbox"></span></td>
-                <td style="text-align:center;"><span class="checkbox"></span></td>
+                <td class="check-cell"><span class="checkbox"></span></td>
+                <td class="check-cell"><span class="checkbox"></span></td>
+                <td class="check-cell"><span class="checkbox"></span></td>
+                <td class="check-cell"><span class="checkbox"></span></td>
               </tr>
             `
               )
@@ -579,18 +577,21 @@ export default function AdminTour() {
             }
             table {
               width: 100%;
+              table-layout: fixed;
               border-collapse: collapse;
               font-size: 11px;
             }
             th, td {
               border: 1px solid #cbd5e1;
-              padding: 6px 7px;
+              padding: 5px 6px;
               text-align: left;
+              overflow-wrap: anywhere;
             }
             th {
               background: #0f224a;
               color: #ffffff;
               font-weight: 600;
+              line-height: 1.3;
             }
             tr:nth-child(even) td {
               background: #f8fafc;
@@ -608,13 +609,15 @@ export default function AdminTour() {
               border-radius: 4px;
               margin-left: 4px;
             }
-            .status {
-              font-size: 10px;
-              font-weight: 700;
+            .check-head {
+              font-size: 10.5px;
+              padding-left: 3px;
+              padding-right: 3px;
             }
-            .status.paid { color: #047857; }
-            .status.free_admission { color: #b45309; }
-            .status.pending { color: #be123c; }
+            .check-cell {
+              text-align: center;
+              white-space: nowrap;
+            }
             .checkbox {
               display: inline-block;
               width: 14px;
