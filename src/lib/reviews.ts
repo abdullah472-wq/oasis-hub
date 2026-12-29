@@ -162,11 +162,72 @@ export const formatPlatformAndRelation = (platform: ReviewPlatform, relationEn: 
 
 const REVIEWS_CACHE_KEY = "oasis_testimonials_cache";
 
+/**
+ * Tour module stores its internal records (registrations, buses, settings) inside
+ * the shared `testimonials` table using `__TOUR_*` tags and `tour-reg-*` IDs.
+ * These rows must NEVER appear as reviews in admin moderation, dashboard metrics,
+ * or the public website — and are never modified or deleted by review code.
+ */
+export const TOUR_REG_TAG = "__TOUR_REG_V1__";
+const TOUR_EXACT_TAGS = [
+  "__TOUR_REG_V1__",
+  "__TOUR_BUS_V1__",
+  "__TOUR_BUS_DEL_V1__",
+  "__TOUR_SETTINGS_V1__",
+] as const;
+const TOUR_AUTHOR_PREFIX = "tour-reg-";
+
+export const isTourStorageRow = (row: {
+  author_name?: unknown;
+  relation_title_bn?: unknown;
+  relation_title_en?: unknown;
+}): boolean => {
+  const author = String(row.author_name ?? "").trim().toLowerCase();
+  const relationBn = String(row.relation_title_bn ?? "").toUpperCase();
+  const relationEn = String(row.relation_title_en ?? "").toUpperCase();
+
+  return (
+    relationBn.includes("__TOUR_") ||
+    relationEn.includes("__TOUR_") ||
+    author.startsWith(TOUR_AUTHOR_PREFIX) ||
+    author === "tour_settings"
+  );
+};
+
+export const isTourRelatedReview = (review: Partial<Review>): boolean =>
+  isTourStorageRow({
+    author_name: review?.name,
+    relation_title_bn: review?.relation,
+    relation_title_en: review?.relationEn,
+  });
+
+interface NonTourFilterableQuery<Q> {
+  neq(column: string, value: string): Q;
+  not(column: string, operator: string, value: string): Q;
+}
+
+/**
+ * Applies query-level PostgREST filters to exclude tour records from testimonials
+ * SELECT queries (both row fetches and head/count queries). Pure SELECT filtering.
+ */
+export const applyNonTourReviewFilters = <Q extends NonTourFilterableQuery<Q>>(query: Q): Q => {
+  return query
+    .neq("relation_title_bn", TOUR_REG_TAG)
+    .neq("relation_title_bn", "__TOUR_BUS_V1__")
+    .neq("relation_title_bn", "__TOUR_BUS_DEL_V1__")
+    .neq("relation_title_bn", "__TOUR_SETTINGS_V1__")
+    .not("author_name", "ilike", `${TOUR_AUTHOR_PREFIX}%`);
+};
+
 export const getCachedReviews = (): Review[] => {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(REVIEWS_CACHE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((r: Review) => !isTourRelatedReview(r))
+      : [];
   } catch (e) {
     return [];
   }
@@ -175,7 +236,10 @@ export const getCachedReviews = (): Review[] => {
 export const setCachedReviews = (reviews: Review[]) => {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(REVIEWS_CACHE_KEY, JSON.stringify(reviews));
+    const cleanReviews = (Array.isArray(reviews) ? reviews : []).filter(
+      (r) => !isTourRelatedReview(r)
+    );
+    localStorage.setItem(REVIEWS_CACHE_KEY, JSON.stringify(cleanReviews));
   } catch (e) {
     console.warn("Failed to save reviews to localStorage", e);
   }
@@ -239,36 +303,36 @@ export const submitReview = async (review: Omit<Review, "id" | "approved" | "cre
 export const getApprovedReviews = async (): Promise<Review[]> => {
   let supabaseReviews: Review[] = [];
   try {
-    const { data, error } = await supabase
-      .from("testimonials")
-      .select("*")
+    const { data, error } = await applyNonTourReviewFilters(
+      supabase.from("testimonials").select("*")
+    )
       .eq("is_approved", true)
       .order("created_at", { ascending: false });
 
     if (!error && data) {
       supabaseReviews = data
-        .filter((row: any) => !String(row.relation_title_bn || "").startsWith("__TOUR_"))
-        .map((row: any) => {
-        const parsed = parsePlatformAndRelation(row.relation_title_en, row.relation_title_bn);
-        return {
-          id: row.id,
-          name: row.author_name,
-          relation: row.relation_title_bn,
-          relationEn: parsed.relationEn,
-          review: row.review_text_bn,
-          reviewEn: row.review_text_en || undefined,
-          rating: row.rating || 5,
-          platform: parsed.platform,
-          approved: row.is_approved,
-          createdAt: new Date(row.created_at).getTime(),
-        };
-      });
+        .filter((row) => !isTourStorageRow(row))
+        .map((row) => {
+          const parsed = parsePlatformAndRelation(row.relation_title_en, row.relation_title_bn);
+          return {
+            id: row.id,
+            name: row.author_name,
+            relation: row.relation_title_bn,
+            relationEn: parsed.relationEn,
+            review: row.review_text_bn,
+            reviewEn: row.review_text_en || undefined,
+            rating: row.rating || 5,
+            platform: parsed.platform,
+            approved: row.is_approved,
+            createdAt: new Date(row.created_at).getTime(),
+          };
+        });
     }
   } catch (error) {
     console.warn("Failed to fetch testimonials from Supabase:", error);
   }
 
-  const cachedApproved = getCachedReviews().filter((r) => r.approved);
+  const cachedApproved = getCachedReviews().filter((r) => r.approved && !isTourRelatedReview(r));
   const existingIds = new Set(supabaseReviews.map((r) => r.id));
   const uniqueCached = cachedApproved.filter((r) => !existingIds.has(r.id));
 
@@ -278,35 +342,34 @@ export const getApprovedReviews = async (): Promise<Review[]> => {
 export const getAllReviews = async (): Promise<Review[]> => {
   let supabaseReviews: Review[] = [];
   try {
-    const { data, error } = await supabase
-      .from("testimonials")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const { data, error } = await applyNonTourReviewFilters(
+      supabase.from("testimonials").select("*")
+    ).order("created_at", { ascending: false });
 
     if (!error && data) {
       supabaseReviews = data
-        .filter((row: any) => !String(row.relation_title_bn || "").startsWith("__TOUR_"))
-        .map((row: any) => {
-        const parsed = parsePlatformAndRelation(row.relation_title_en, row.relation_title_bn);
-        return {
-          id: row.id,
-          name: row.author_name,
-          relation: row.relation_title_bn,
-          relationEn: parsed.relationEn,
-          review: row.review_text_bn,
-          reviewEn: row.review_text_en || undefined,
-          rating: row.rating || 5,
-          platform: parsed.platform,
-          approved: row.is_approved,
-          createdAt: new Date(row.created_at).getTime(),
-        };
-      });
+        .filter((row) => !isTourStorageRow(row))
+        .map((row) => {
+          const parsed = parsePlatformAndRelation(row.relation_title_en, row.relation_title_bn);
+          return {
+            id: row.id,
+            name: row.author_name,
+            relation: row.relation_title_bn,
+            relationEn: parsed.relationEn,
+            review: row.review_text_bn,
+            reviewEn: row.review_text_en || undefined,
+            rating: row.rating || 5,
+            platform: parsed.platform,
+            approved: row.is_approved,
+            createdAt: new Date(row.created_at).getTime(),
+          };
+        });
     }
   } catch (error) {
     console.warn("Failed to fetch all reviews from Supabase:", error);
   }
 
-  const cached = getCachedReviews();
+  const cached = getCachedReviews().filter((r) => !isTourRelatedReview(r));
   const existingIds = new Set(supabaseReviews.map((r) => r.id));
   const uniqueCached = cached.filter((r) => !existingIds.has(r.id));
 

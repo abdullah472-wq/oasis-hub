@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BellRing, Film, ImageIcon, Download, Globe, MessageSquareQuote } from "lucide-react";
 import { supabase } from "@/lib/supabase/client";
+import { applyNonTourReviewFilters, getCachedReviews } from "@/lib/reviews";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,22 +52,14 @@ export const DashboardMetrics = () => {
           supabase.from("gallery_items").select("id", { count: "exact", head: true }),
           supabase.from("downloads").select("id", { count: "exact", head: true }).eq("is_active", true),
           supabase.from("marquee_notices").select("id", { count: "exact", head: true }).eq("is_active", true),
-          supabase.from("testimonials").select("id", { count: "exact", head: true }).eq("is_approved", false),
+          applyNonTourReviewFilters(
+            supabase.from("testimonials").select("id", { count: "exact", head: true })
+          ).eq("is_approved", false),
         ]);
 
         let pendingReviews = reviewsRes.count || 0;
         if (pendingReviews === 0 && typeof window !== "undefined") {
-          try {
-            const raw = localStorage.getItem("oasis_testimonials_cache");
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (Array.isArray(parsed)) {
-                pendingReviews = parsed.filter((r) => !r.approved).length;
-              }
-            }
-          } catch {
-            // ignore
-          }
+          pendingReviews = getCachedReviews().filter((r) => !r.approved).length;
         }
 
         let activeTickers = tickerRes.count || 0;
@@ -76,7 +69,7 @@ export const DashboardMetrics = () => {
             if (raw) {
               const parsed = JSON.parse(raw);
               if (Array.isArray(parsed)) {
-                activeTickers = parsed.filter((n: any) => n.is_active).length;
+                activeTickers = parsed.filter((n: { is_active?: boolean }) => n.is_active).length;
               }
             }
           } catch {

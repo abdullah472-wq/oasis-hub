@@ -27,6 +27,9 @@ import {
   setCachedReviews,
   DEFAULT_REVIEWS,
   type Review,
+  applyNonTourReviewFilters,
+  isTourStorageRow,
+  isTourRelatedReview,
 } from "@/lib/reviews";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -152,10 +155,9 @@ CREATE POLICY "Admins can delete testimonials"
     try {
       setLoading(true);
       let parsedData: Testimonial[] = [];
-      const { data, error } = await supabase
-        .from("testimonials")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const { data, error } = await applyNonTourReviewFilters(
+        supabase.from("testimonials").select("*")
+      ).order("created_at", { ascending: false });
 
       if (error) {
         console.warn("Supabase fetch testimonials warning:", error);
@@ -164,20 +166,22 @@ CREATE POLICY "Admins can delete testimonials"
         }
       } else if (data) {
         setTableMissing(false);
-        parsedData = ((data as Testimonial[]) || []).map((row) => {
-          const parsed = parsePlatformAndRelation(row.relation_title_en, row.relation_title_bn);
-          return {
-            ...row,
-            platform: parsed.platform,
-          };
-        });
+        parsedData = ((data as Testimonial[]) || [])
+          .filter((row) => !isTourStorageRow(row))
+          .map((row) => {
+            const parsed = parsePlatformAndRelation(row.relation_title_en, row.relation_title_bn);
+            return {
+              ...row,
+              platform: parsed.platform,
+            };
+          });
       }
 
-      // Merge cached reviews
-      const cached = getCachedReviews();
+      // Merge cached reviews (excluding tour module records)
+      const cached = getCachedReviews().filter((c) => !isTourRelatedReview(c));
       const existingIds = new Set(parsedData.map((t) => t.id));
       const formattedCached: Testimonial[] = cached
-        .filter((c) => !existingIds.has(c.id || ""))
+        .filter((c) => !existingIds.has(c.id || "") && !isTourRelatedReview(c))
         .map((c) => ({
           id: c.id || `local-${Date.now()}`,
           author_name: c.name,
@@ -210,7 +214,7 @@ CREATE POLICY "Admins can delete testimonials"
       }
 
       setTestimonials(allItems);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Notice: Testimonials loaded from cache:", err);
       const cached = getCachedReviews();
       let formattedCached: Testimonial[] = cached.map((c) => ({
@@ -304,7 +308,7 @@ CREATE POLICY "Admins can delete testimonials"
           ? t("রিভিউটি ওয়েবসাইটে প্রদর্শনের জন্য অনুমোদিত", "Testimonial approved")
           : t("রিভিউটির অনুমোদন বাতিল করা হয়েছে", "Testimonial unapproved")
       );
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error moderating testimonial:", err);
       toast.error(t("মডারেশন সম্পন্ন করতে সমস্যা হয়েছে", "Failed to moderate testimonial"));
     }
@@ -339,7 +343,7 @@ CREATE POLICY "Admins can delete testimonials"
       toast.success(t("রিভিউ সফলভাবে মুছে ফেলা হয়েছে", "Review deleted successfully"));
       setTestimonials((prev) => prev.filter((tItem) => tItem.id !== deletingItem.id));
       setDeletingItem(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error deleting testimonial:", err);
       toast.error(t("রিভিউ মুছতে সমস্যা হয়েছে", "Failed to delete review"));
     }
@@ -475,9 +479,13 @@ CREATE POLICY "Admins can delete testimonials"
 
       setIsDialogOpen(false);
       fetchTestimonials();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error saving testimonial:", err);
-      toast.error(err.message || t("সংরক্ষণ করতে সমস্যা হয়েছে", "Failed to save review"));
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : t("সংরক্ষণ করতে সমস্যা হয়েছে", "Failed to save review")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -485,6 +493,9 @@ CREATE POLICY "Admins can delete testimonials"
 
   const filteredTestimonials = useMemo(() => {
     return testimonials.filter((item) => {
+      // Never show internal tour module records (registrations, buses, settings)
+      if (isTourStorageRow(item)) return false;
+
       const matchesSearch =
         !searchQuery.trim() ||
         item.author_name.toLowerCase().includes(searchQuery.toLowerCase()) ||

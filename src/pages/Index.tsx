@@ -42,7 +42,7 @@ import {
   Video as VideoIcon,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { Review, ReviewPlatform } from "@/lib/reviews";
+import { isTourRelatedReview, type Review, type ReviewPlatform } from "@/lib/reviews";
 import { useLanguage } from "@/contexts/LanguageContext";
 import PwaHomeCard from "@/components/PwaHomeCard";
 import WaveDivider from "@/components/WaveDivider";
@@ -344,19 +344,26 @@ const Index = () => {
   ];
 
   const allReviews = useMemo(() => {
-    if (!reviews || reviews.length === 0) {
+    const realReviews = (reviews || []).filter(
+      (r) =>
+        !isTourRelatedReview(r) &&
+        !String(r.relation || "").includes("__TOUR_") &&
+        !String(r.name || "").toLowerCase().startsWith("tour-reg-")
+    );
+    if (realReviews.length === 0) {
       return defaultReviews;
     }
-    const customNames = new Set(reviews.map((r) => r.name.trim().toLowerCase()));
+    const customNames = new Set(realReviews.map((r) => r.name.trim().toLowerCase()));
     const nonDuplicatedDefaults = defaultReviews.filter(
       (d) => !customNames.has(d.name.trim().toLowerCase())
     );
-    return [...reviews, ...nonDuplicatedDefaults];
+    return [...realReviews, ...nonDuplicatedDefaults];
   }, [reviews, defaultReviews]);
 
   const filteredReviews = useMemo(() => {
-    if (selectedPlatform === "all") return allReviews;
-    return allReviews.filter((r) => (r.platform || "google") === selectedPlatform);
+    const cleanReviews = allReviews.filter((r) => !isTourRelatedReview(r));
+    if (selectedPlatform === "all") return cleanReviews;
+    return cleanReviews.filter((r) => (r.platform || "google") === selectedPlatform);
   }, [allReviews, selectedPlatform]);
 
   const platformCounts = useMemo(() => {
