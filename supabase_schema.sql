@@ -646,10 +646,27 @@ CREATE POLICY "Admins can manage curriculum"
   WITH CHECK (true);
 
 -- 13. Downloads Policies
+GRANT SELECT ON public.downloads TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.downloads TO authenticated;
+
 DROP POLICY IF EXISTS "Public can view active downloads" ON public.downloads;
 CREATE POLICY "Public can view active downloads"
   ON public.downloads FOR SELECT
+  TO anon, authenticated
   USING (is_active = true OR auth.role() = 'authenticated');
+
+DROP POLICY IF EXISTS "Authenticated users can insert downloads" ON public.downloads;
+CREATE POLICY "Authenticated users can insert downloads"
+  ON public.downloads FOR INSERT
+  TO authenticated
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Authenticated users can update downloads" ON public.downloads;
+CREATE POLICY "Authenticated users can update downloads"
+  ON public.downloads FOR UPDATE
+  TO authenticated
+  USING (true)
+  WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Admins can manage downloads" ON public.downloads;
 CREATE POLICY "Admins can manage downloads"
@@ -698,10 +715,34 @@ CREATE POLICY "Admins can manage huffaz"
   WITH CHECK (true);
 
 -- 17. Fee Structures Policies
+GRANT SELECT ON public.fee_structures TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.fee_structures TO authenticated;
+
 DROP POLICY IF EXISTS "Public can view active fee structures" ON public.fee_structures;
-CREATE POLICY "Public can view active fee structures"
+DROP POLICY IF EXISTS "Public can view fee structures" ON public.fee_structures;
+CREATE POLICY "Public can view fee structures"
   ON public.fee_structures FOR SELECT
-  USING (is_active = true OR auth.role() = 'authenticated');
+  TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Authenticated users can insert fee structures" ON public.fee_structures;
+CREATE POLICY "Authenticated users can insert fee structures"
+  ON public.fee_structures FOR INSERT
+  TO authenticated
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Authenticated users can update fee structures" ON public.fee_structures;
+CREATE POLICY "Authenticated users can update fee structures"
+  ON public.fee_structures FOR UPDATE
+  TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Authenticated users can delete fee structures" ON public.fee_structures;
+CREATE POLICY "Authenticated users can delete fee structures"
+  ON public.fee_structures FOR DELETE
+  TO authenticated
+  USING (true);
 
 DROP POLICY IF EXISTS "Admins can manage fee structures" ON public.fee_structures;
 CREATE POLICY "Admins can manage fee structures"
@@ -710,10 +751,33 @@ CREATE POLICY "Admins can manage fee structures"
   USING (true)
   WITH CHECK (true);
 
--- 18. Admission Rules Policies
+-- 18. Admission Rules & Documents Policies
+GRANT SELECT ON public.admission_rules TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.admission_rules TO authenticated;
+
 DROP POLICY IF EXISTS "Public can view admission rules" ON public.admission_rules;
 CREATE POLICY "Public can view admission rules"
   ON public.admission_rules FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Authenticated users can insert admission rules" ON public.admission_rules;
+CREATE POLICY "Authenticated users can insert admission rules"
+  ON public.admission_rules FOR INSERT
+  TO authenticated
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Authenticated users can update admission rules" ON public.admission_rules;
+CREATE POLICY "Authenticated users can update admission rules"
+  ON public.admission_rules FOR UPDATE
+  TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Authenticated users can delete admission rules" ON public.admission_rules;
+CREATE POLICY "Authenticated users can delete admission rules"
+  ON public.admission_rules FOR DELETE
+  TO authenticated
   USING (true);
 
 DROP POLICY IF EXISTS "Admins can manage admission rules" ON public.admission_rules;

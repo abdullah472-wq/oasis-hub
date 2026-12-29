@@ -13,7 +13,7 @@ import { saveAdmissionRule, type AdmissionRuleItem } from "@/lib/admissionInfo";
 interface AdmissionRuleDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: () => void | Promise<void>;
   ruleItem?: AdmissionRuleItem | null;
 }
 
@@ -71,11 +71,15 @@ export const AdmissionRuleDialog = ({
           ? t("নিয়ম/ডকুমেন্ট আপডেট হয়েছে", "Rule/Document updated successfully")
           : t("নতুন নিয়ম/ডকুমেন্ট যুক্ত হয়েছে", "Added successfully")
       );
-      onSuccess();
+      await onSuccess();
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Save rule error:", err);
-      toast.error(t("সংরক্ষণ ব্যর্থ হয়েছে", "Failed to save rule"));
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : t("সংরক্ষণ ব্যর্থ হয়েছে — ডেটাবেজে কোনো পরিবর্তন হয়নি।", "Failed to save rule")
+      );
     } finally {
       setLoading(false);
     }
@@ -123,7 +127,7 @@ export const AdmissionRuleDialog = ({
               <Label className="text-xs font-semibold">
                 {t("ধরন (Type)", "Type")}
               </Label>
-              <Select value={type} onValueChange={(val: any) => setType(val)}>
+              <Select value={type} onValueChange={(val) => setType(val as AdmissionRuleItem["type"])}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>

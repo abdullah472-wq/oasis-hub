@@ -12,7 +12,7 @@ import { saveFeeItem, type FeeStructureItem } from "@/lib/admissionInfo";
 interface FeeItemDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: () => void | Promise<void>;
   feeItem?: FeeStructureItem | null;
 }
 
@@ -90,11 +90,15 @@ export const FeeItemDialog = ({
           ? t("ফি সফলভাবে আপডেট হয়েছে", "Fee updated successfully")
           : t("নতুন ফি যুক্ত হয়েছে", "New fee added successfully")
       );
-      onSuccess();
+      await onSuccess();
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Save fee item error:", err);
-      toast.error(t("ফি সংরক্ষণ ব্যর্থ হয়েছে", "Failed to save fee"));
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : t("ফি সংরক্ষণ ব্যর্থ হয়েছে — ডেটাবেজে কোনো পরিবর্তন হয়নি।", "Failed to save fee")
+      );
     } finally {
       setLoading(false);
     }
@@ -193,7 +197,7 @@ export const FeeItemDialog = ({
               </Label>
               <Select
                 value={category}
-                onValueChange={(val: any) => setCategory(val)}
+                onValueChange={(val) => setCategory(val as FeeStructureItem["category"])}
               >
                 <SelectTrigger>
                   <SelectValue />

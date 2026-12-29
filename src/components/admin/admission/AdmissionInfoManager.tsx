@@ -60,6 +60,8 @@ export const AdmissionInfoManager = () => {
   const [scheduleData, setScheduleData] = useState<AdmissionScheduleSettings>(() => getAdmissionSchedule());
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [togglingFeeId, setTogglingFeeId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   // Dialogs
@@ -76,9 +78,9 @@ export const AdmissionInfoManager = () => {
     title: string;
   } | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (showLoadingState = true) => {
     try {
-      setLoading(true);
+      if (showLoadingState) setLoading(true);
       const [feesData, rulesData] = await Promise.all([
         getFeeItems(),
         getAdmissionRules(),
@@ -89,45 +91,69 @@ export const AdmissionInfoManager = () => {
       console.error("Failed to load admission management data:", err);
       toast.error(t("তথ্য লোড করতে সমস্যা হয়েছে", "Failed to load data"));
     } finally {
-      setLoading(false);
+      if (showLoadingState) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, []);
 
   const handleToggleFeeStatus = async (item: FeeStructureItem) => {
+    if (togglingFeeId) return;
     try {
-      await saveFeeItem({
+      setTogglingFeeId(item.id);
+      const saved = await saveFeeItem({
         ...item,
         is_active: !item.is_active,
       });
+      // Immediately reflect the verified database row in local state
+      setFees((prev) => prev.map((f) => (f.id === saved.id ? saved : f)));
       toast.success(
         !item.is_active
           ? t("ফি সক্রিয় করা হয়েছে", "Fee activated")
           : t("ফি নিষ্ক্রিয় করা হয়েছে", "Fee deactivated")
       );
-      loadData();
-    } catch (err) {
-      toast.error(t("স্ট্যাটাস পরিবর্তন ব্যর্থ", "Failed to toggle status"));
+      await loadData(false);
+    } catch (err: unknown) {
+      console.error("Toggle fee status error:", err);
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : t("স্ট্যাটাস পরিবর্তন ব্যর্থ — ডেটাবেজে কোনো পরিবর্তন হয়নি।", "Failed to toggle status")
+      );
+      await loadData(false);
+    } finally {
+      setTogglingFeeId(null);
     }
   };
 
   const confirmDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deleting) return;
+    const target = deleteTarget;
     try {
-      if (deleteTarget.type === "fee") {
-        await deleteFeeItem(deleteTarget.id);
+      setDeleting(true);
+      if (target.type === "fee") {
+        await deleteFeeItem(target.id);
+        setFees((prev) => prev.filter((f) => f.id !== target.id));
         toast.success(t("ফি সফলভাবে মুছে ফেলা হয়েছে", "Fee item deleted"));
       } else {
-        await deleteAdmissionRule(deleteTarget.id);
+        await deleteAdmissionRule(target.id);
+        setRules((prev) => prev.filter((r) => r.id !== target.id));
         toast.success(t("নিয়ম/ডকুমেন্ট সফলভাবে মুছে ফেলা হয়েছে", "Rule deleted"));
       }
       setDeleteTarget(null);
-      loadData();
-    } catch (err) {
-      toast.error(t("মুছে ফেলতে সমস্যা হয়েছে", "Failed to delete item"));
+      await loadData(false);
+    } catch (err: unknown) {
+      console.error("Delete admission item error:", err);
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : t("মুছে ফেলতে সমস্যা হয়েছে — ডেটাবেজে কোনো পরিবর্তন হয়নি।", "Failed to delete item")
+      );
+      await loadData(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -189,7 +215,7 @@ export const AdmissionInfoManager = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={loadData}
+            onClick={() => void loadData()}
             disabled={loading}
             className="rounded-xl font-bengali text-xs gap-1.5"
           >
@@ -224,7 +250,7 @@ export const AdmissionInfoManager = () => {
       </div>
 
       {/* Tabs and Search */}
-      <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full">
+      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "fees" | "rules" | "schedule")} className="w-full">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
           <TabsList className="bg-muted/70 p-1 rounded-xl">
             <TabsTrigger value="fees" className="font-bengali text-xs gap-2 rounded-lg">
@@ -321,7 +347,8 @@ export const AdmissionInfoManager = () => {
                         <td className="py-3.5 px-4 text-center">
                           <Switch
                             checked={fee.is_active}
-                            onCheckedChange={() => handleToggleFeeStatus(fee)}
+                            disabled={togglingFeeId === fee.id}
+                            onCheckedChange={() => void handleToggleFeeStatus(fee)}
                           />
                         </td>
                         <td className="py-3.5 px-4 text-right space-x-1">
@@ -644,7 +671,7 @@ export const AdmissionInfoManager = () => {
       <FeeItemDialog
         isOpen={feeDialogOpen}
         onClose={() => setFeeDialogOpen(false)}
-        onSuccess={loadData}
+        onSuccess={() => loadData(false)}
         feeItem={selectedFee}
       />
 
@@ -652,7 +679,7 @@ export const AdmissionInfoManager = () => {
       <AdmissionRuleDialog
         isOpen={ruleDialogOpen}
         onClose={() => setRuleDialogOpen(false)}
-        onSuccess={loadData}
+        onSuccess={() => loadData(false)}
         ruleItem={selectedRule}
       />
 
@@ -673,7 +700,11 @@ export const AdmissionInfoManager = () => {
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel>{t("বাতিল", "Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={confirmDelete}
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmDelete();
+              }}
+              disabled={deleting}
               className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
             >
               {t("হ্যাঁ, মুছে ফেলুন", "Yes, Delete")}

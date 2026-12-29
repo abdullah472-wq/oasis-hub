@@ -1,4 +1,4 @@
-import { supabase, logAdminActivity } from "@/lib/supabase/client";
+import { supabase, logAdminActivity, ensureSupabaseAdminAuth } from "@/lib/supabase/client";
 import type { FeeStructureItem, AdmissionRuleItem } from "@/types/cms";
 
 export type { FeeStructureItem, AdmissionRuleItem };
@@ -137,7 +137,7 @@ const getCachedFees = (): FeeStructureItem[] => {
       return defaultFeeItems;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultFeeItems;
+    return Array.isArray(parsed) ? parsed : defaultFeeItems;
   } catch (err) {
     console.warn("Failed to read fees from cache:", err);
     return defaultFeeItems;
@@ -162,7 +162,7 @@ const getCachedRules = (): AdmissionRuleItem[] => {
       return defaultAdmissionRules;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultAdmissionRules;
+    return Array.isArray(parsed) ? parsed : defaultAdmissionRules;
   } catch (err) {
     console.warn("Failed to read admission rules from cache:", err);
     return defaultAdmissionRules;
@@ -178,6 +178,132 @@ const saveRulesToCache = (items: AdmissionRuleItem[]) => {
   }
 };
 
+// ================= SUPABASE WRITE VERIFICATION HELPERS =================
+
+interface DbErrorLike {
+  code?: string;
+  message?: string;
+  details?: string;
+}
+
+const asDbError = (err: unknown): DbErrorLike => {
+  if (err && typeof err === "object") return err as DbErrorLike;
+  return { message: String(err ?? "Unknown database error") };
+};
+
+const isRlsOrAuthError = (err: unknown): boolean => {
+  const e = asDbError(err);
+  const text = `${e.message || ""} ${e.details || ""}`.toLowerCase();
+  return (
+    e.code === "42501" ||
+    e.code === "PGRST301" ||
+    text.includes("row-level security") ||
+    text.includes("row level security") ||
+    text.includes("permission denied") ||
+    text.includes("jwt expired") ||
+    text.includes("not authenticated")
+  );
+};
+
+const isTableMissingError = (err: unknown): boolean => {
+  const e = asDbError(err);
+  const text = (e.message || "").toLowerCase();
+  return (
+    e.code === "PGRST205" ||
+    e.code === "42P01" ||
+    text.includes("could not find the table") ||
+    (text.includes("relation") && text.includes("does not exist"))
+  );
+};
+
+const buildWriteError = (
+  err: unknown,
+  opts: { itemLabel: string; action: string; table: string }
+): Error => {
+  const e = asDbError(err);
+  const prefix = opts.action ? `${opts.itemLabel} ${opts.action}` : opts.itemLabel;
+  if (isTableMissingError(e)) {
+    return new Error(
+      `${prefix} ব্যর্থ: ডেটাবেজে '${opts.table}' টেবিলটি তৈরি নেই। অনুগ্রহ করে Supabase Dashboard → SQL Editor-এ 'supabase_admission_info_setup.sql' ফাইলের SQL রান করুন।`
+    );
+  }
+  if (isRlsOrAuthError(e)) {
+    return new Error(
+      `${prefix} ব্যর্থ: ডেটাবেজ অনুমতি (RLS পলিসি / অ্যাডমিন সেশন) প্রত্যাখ্যান করেছে। '${opts.table}' টেবিলে authenticated অ্যাডমিনের জন্য INSERT/UPDATE পলিসি সক্রিয় করুন এবং অ্যাডমিন প্যানেলে পুনরায় লগইন করুন।`
+    );
+  }
+  return new Error(
+    `${prefix} ডেটাবেজে ব্যর্থ হয়েছে: ${e.message || "অজানা ত্রুটি"}`
+  );
+};
+
+const toOrderIndex = (value: unknown, fallback: number): number => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+};
+
+/**
+ * Executes a Supabase write after ensuring an authenticated admin session.
+ * Retries once with a fresh login when RLS/auth rejects the request or silently
+ * filters out rows (0 rows returned without error). Never swallows DB errors.
+ */
+const runAdminWrite = async (
+  run: () => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+  options: { retryOnEmpty?: boolean } = { retryOnEmpty: true }
+): Promise<unknown[] | null> => {
+  try {
+    await ensureSupabaseAdminAuth();
+  } catch (err) {
+    console.warn("ensureSupabaseAdminAuth warning:", err);
+  }
+
+  let result = await run();
+  const zeroRows = !result.error && Array.isArray(result.data) && result.data.length === 0;
+
+  if (isRlsOrAuthError(result.error) || (options.retryOnEmpty && zeroRows)) {
+    try {
+      const refreshed = await ensureSupabaseAdminAuth(true);
+      if (refreshed || isRlsOrAuthError(result.error)) {
+        result = await run();
+      }
+    } catch (err) {
+      console.warn("Retry with refreshed admin session failed:", err);
+    }
+  }
+
+  if (result.error) {
+    throw result.error;
+  }
+  return result.data;
+};
+
+const mapFeeRow = (item: Record<string, unknown>, idx = 0): FeeStructureItem => ({
+  id: String(item.id ?? `fee-${idx}`),
+  type_bn: String(item.type_bn ?? ""),
+  type_en: String(item.type_en ?? ""),
+  amount_bn: String(item.amount_bn ?? ""),
+  amount_en: String(item.amount_en ?? ""),
+  note_bn: String(item.note_bn ?? ""),
+  note_en: String(item.note_en ?? ""),
+  category: (item.category as FeeStructureItem["category"]) || "tuition",
+  highlight: Boolean(item.highlight),
+  order_index: item.order_index != null ? Number(item.order_index) : idx + 1,
+  is_active: Boolean(item.is_active ?? true),
+  created_at: item.created_at ? String(item.created_at) : undefined,
+  updated_at: item.updated_at ? String(item.updated_at) : undefined,
+});
+
+const mapRuleRow = (item: Record<string, unknown>, idx = 0): AdmissionRuleItem => ({
+  id: String(item.id ?? `rule-${idx}`),
+  rule_bn: String(item.rule_bn ?? ""),
+  rule_en: String(item.rule_en ?? ""),
+  type: (item.type as AdmissionRuleItem["type"]) || "rule",
+  is_required: Boolean(item.is_required ?? true),
+  order_index: item.order_index != null ? Number(item.order_index) : idx + 1,
+  created_at: item.created_at ? String(item.created_at) : undefined,
+  updated_at: item.updated_at ? String(item.updated_at) : undefined,
+});
+
 // ================= FEE ITEMS API =================
 
 export async function getFeeItems(): Promise<FeeStructureItem[]> {
@@ -187,28 +313,18 @@ export async function getFeeItems(): Promise<FeeStructureItem[]> {
       .select("*")
       .order("order_index", { ascending: true });
 
-    if (error || !data || data.length === 0) {
+    if (error) {
+      console.warn("Failed to fetch fee items from Supabase:", error.message);
       return getCachedFees();
     }
 
-    const mapped: FeeStructureItem[] = data.map((item: any, idx: number) => ({
-      id: item.id || `fee-${idx}`,
-      type_bn: item.type_bn || "",
-      type_en: item.type_en || "",
-      amount_bn: item.amount_bn || "",
-      amount_en: item.amount_en || "",
-      note_bn: item.note_bn || "",
-      note_en: item.note_en || "",
-      category: item.category || "tuition",
-      highlight: Boolean(item.highlight),
-      order_index: item.order_index ?? idx + 1,
-      is_active: item.is_active ?? true,
-      created_at: item.created_at,
-      updated_at: item.updated_at,
-    }));
+    if (data) {
+      const mapped: FeeStructureItem[] = data.map((item, idx) => mapFeeRow(item, idx));
+      saveFeesToCache(mapped);
+      return mapped;
+    }
 
-    saveFeesToCache(mapped);
-    return mapped;
+    return getCachedFees();
   } catch (err) {
     console.warn("Using fallback cached fee items:", err);
     return getCachedFees();
@@ -218,75 +334,129 @@ export async function getFeeItems(): Promise<FeeStructureItem[]> {
 export async function saveFeeItem(
   item: Omit<FeeStructureItem, "id" | "created_at" | "updated_at"> & { id?: string }
 ): Promise<FeeStructureItem> {
+  const cleanId = item.id ? String(item.id).trim() : "";
+  const isEditing = Boolean(cleanId);
+  const targetId = isEditing ? cleanId : `fee-${Date.now()}`;
   const current = getCachedFees();
-  const isEditing = Boolean(item.id);
-  const targetId = item.id || `fee-${Date.now()}`;
+  const nowIso = new Date().toISOString();
 
-  const prepared: FeeStructureItem = {
-    ...item,
-    id: targetId,
-    order_index: item.order_index ?? (current.length + 1),
-    is_active: item.is_active ?? true,
-    updated_at: new Date().toISOString(),
-    created_at: isEditing
-      ? current.find((c) => c.id === targetId)?.created_at || new Date().toISOString()
-      : new Date().toISOString(),
-  };
-
-  try {
-    await supabase.from("fee_structures").upsert({
-      id: prepared.id,
-      type_bn: prepared.type_bn,
-      type_en: prepared.type_en,
-      amount_bn: prepared.amount_bn,
-      amount_en: prepared.amount_en,
-      note_bn: prepared.note_bn,
-      note_en: prepared.note_en,
-      category: prepared.category,
-      highlight: prepared.highlight,
-      order_index: prepared.order_index,
-      is_active: prepared.is_active,
-      updated_at: prepared.updated_at,
-    });
-  } catch (err) {
-    console.warn("Supabase upsert fee error, relying on cache:", err);
+  const typeBn = String(item.type_bn ?? "").trim();
+  const amountBn = String(item.amount_bn ?? "").trim();
+  if (!typeBn || !amountBn) {
+    throw new Error("ফি ধরন এবং পরিমাণ আবশ্যক — খালি রাখা যাবে না।");
   }
 
-  const updatedList = isEditing
-    ? current.map((c) => (c.id === targetId ? prepared : c))
-    : [...current, prepared];
+  // Payload keys & types strictly match public.fee_structures columns
+  const dbPayload = {
+    type_bn: typeBn,
+    type_en: String(item.type_en ?? "").trim(),
+    amount_bn: amountBn,
+    amount_en: String(item.amount_en ?? "").trim(),
+    note_bn: String(item.note_bn ?? "").trim(),
+    note_en: String(item.note_en ?? "").trim(),
+    category: item.category || "tuition",
+    highlight: Boolean(item.highlight),
+    order_index: toOrderIndex(item.order_index, current.length + 1),
+    is_active: Boolean(item.is_active ?? true),
+    updated_at: nowIso,
+  };
 
+  let rows: unknown[] | null = null;
+  try {
+    rows = isEditing
+      ? await runAdminWrite(
+          () =>
+            supabase
+              .from("fee_structures")
+              .update(dbPayload)
+              .eq("id", targetId)
+              .select(),
+          { retryOnEmpty: true }
+        )
+      : await runAdminWrite(
+          () =>
+            supabase
+              .from("fee_structures")
+              .insert([{ id: targetId, ...dbPayload, created_at: nowIso }])
+              .select(),
+          { retryOnEmpty: false }
+        );
+  } catch (err) {
+    console.error("Supabase fee write failed:", err);
+    throw buildWriteError(err, { itemLabel: "ফি তথ্য", action: "সংরক্ষণ", table: "fee_structures" });
+  }
+
+  if (!rows || rows.length === 0) {
+    throw new Error(
+      isEditing
+        ? `ফি তথ্য আপডেট হয়নি: ডেটাবেজে "${targetId}" আইডির কোনো সারি পরিবর্তিত হয়নি (0 rows)। আইটেমটি ডেটাবেজে নেই অথবা RLS পলিসি আপডেট ব্লক করেছে। কোনো পরিবর্তন সংরক্ষিত হয়নি।`
+        : "নতুন ফি সংরক্ষিত হয়নি: ডেটাবেজে ০টি সারি যুক্ত হয়েছে (0 rows)। RLS INSERT পলিসি যাচাই করুন।"
+    );
+  }
+
+  const saved = mapFeeRow(rows[0] as Record<string, unknown>, dbPayload.order_index - 1);
+
+  // Update local cache only AFTER database confirmed the write
+  const latest = getCachedFees();
+  const updatedList = (
+    latest.some((c) => c.id === saved.id)
+      ? latest.map((c) => (c.id === saved.id ? saved : c))
+      : [...latest, saved]
+  ).sort((a, b) => a.order_index - b.order_index);
   saveFeesToCache(updatedList);
-  await logAdminActivity(
-    isEditing ? "UPDATE" : "CREATE",
-    "fee_structures",
-    `${isEditing ? "Updated" : "Added"} fee: ${prepared.type_bn}`
-  );
 
-  return prepared;
+  try {
+    await logAdminActivity(
+      isEditing ? "UPDATE" : "CREATE",
+      "fee_structures",
+      `${isEditing ? "Updated" : "Added"} fee: ${saved.type_bn}`
+    );
+  } catch (err) {
+    console.warn("Activity log failed (fee already saved in DB):", err);
+  }
+
+  return saved;
 }
 
 export async function deleteFeeItem(id: string): Promise<void> {
+  const targetId = String(id ?? "").trim();
+  if (!targetId) {
+    throw new Error("মুছে ফেলার জন্য বৈধ আইডি প্রয়োজন।");
+  }
   const current = getCachedFees();
-  const deletedItem = current.find((c) => c.id === id);
+  const deletedItem = current.find((c) => c.id === targetId);
 
+  let rows: unknown[] | null = null;
   try {
-    await supabase.from("fee_structures").delete().eq("id", id);
+    rows = await runAdminWrite(
+      () => supabase.from("fee_structures").delete().eq("id", targetId).select(),
+      { retryOnEmpty: true }
+    );
   } catch (err) {
-    console.warn("Supabase delete fee error, relying on cache:", err);
+    console.error("Supabase fee delete failed:", err);
+    throw buildWriteError(err, { itemLabel: "ফি তথ্য", action: "মুছে ফেলা", table: "fee_structures" });
   }
 
-  const filtered = current.filter((c) => c.id !== id);
-  saveFeesToCache(filtered);
+  if (!rows || rows.length === 0) {
+    throw new Error(
+      "ডেটাবেজ থেকে ফি মুছে ফেলা হয়নি (0 rows)। আইটেমটি ইতিমধ্যে মুছে গেছে অথবা RLS DELETE পলিসি ব্লক করেছে।"
+    );
+  }
 
-  await logAdminActivity(
-    "DELETE",
-    "fee_structures",
-    `Deleted fee item: ${deletedItem?.type_bn || id}`
-  );
+  saveFeesToCache(current.filter((c) => c.id !== targetId));
+
+  try {
+    await logAdminActivity(
+      "DELETE",
+      "fee_structures",
+      `Deleted fee item: ${deletedItem?.type_bn || targetId}`
+    );
+  } catch (err) {
+    console.warn("Activity log failed (fee already deleted in DB):", err);
+  }
 }
 
-// ================= ADMISSION RULES API =================
+// ================= ADMISSION RULES & DOCUMENTS API =================
 
 export async function getAdmissionRules(): Promise<AdmissionRuleItem[]> {
   try {
@@ -295,23 +465,18 @@ export async function getAdmissionRules(): Promise<AdmissionRuleItem[]> {
       .select("*")
       .order("order_index", { ascending: true });
 
-    if (error || !data || data.length === 0) {
+    if (error) {
+      console.warn("Failed to fetch admission rules from Supabase:", error.message);
       return getCachedRules();
     }
 
-    const mapped: AdmissionRuleItem[] = data.map((item: any, idx: number) => ({
-      id: item.id || `rule-${idx}`,
-      rule_bn: item.rule_bn || "",
-      rule_en: item.rule_en || "",
-      type: item.type || "rule",
-      is_required: item.is_required ?? true,
-      order_index: item.order_index ?? idx + 1,
-      created_at: item.created_at,
-      updated_at: item.updated_at,
-    }));
+    if (data) {
+      const mapped: AdmissionRuleItem[] = data.map((item, idx) => mapRuleRow(item, idx));
+      saveRulesToCache(mapped);
+      return mapped;
+    }
 
-    saveRulesToCache(mapped);
-    return mapped;
+    return getCachedRules();
   } catch (err) {
     console.warn("Using fallback cached admission rules:", err);
     return getCachedRules();
@@ -321,67 +486,120 @@ export async function getAdmissionRules(): Promise<AdmissionRuleItem[]> {
 export async function saveAdmissionRule(
   item: Omit<AdmissionRuleItem, "id" | "created_at" | "updated_at"> & { id?: string }
 ): Promise<AdmissionRuleItem> {
+  const cleanId = item.id ? String(item.id).trim() : "";
+  const isEditing = Boolean(cleanId);
+  const targetId = isEditing ? cleanId : `rule-${Date.now()}`;
   const current = getCachedRules();
-  const isEditing = Boolean(item.id);
-  const targetId = item.id || `rule-${Date.now()}`;
+  const nowIso = new Date().toISOString();
 
-  const prepared: AdmissionRuleItem = {
-    ...item,
-    id: targetId,
-    order_index: item.order_index ?? (current.length + 1),
-    is_required: item.is_required ?? true,
-    updated_at: new Date().toISOString(),
-    created_at: isEditing
-      ? current.find((c) => c.id === targetId)?.created_at || new Date().toISOString()
-      : new Date().toISOString(),
-  };
-
-  try {
-    await supabase.from("admission_rules").upsert({
-      id: prepared.id,
-      rule_bn: prepared.rule_bn,
-      rule_en: prepared.rule_en,
-      type: prepared.type,
-      is_required: prepared.is_required,
-      order_index: prepared.order_index,
-      updated_at: prepared.updated_at,
-    });
-  } catch (err) {
-    console.warn("Supabase upsert admission rule error, relying on cache:", err);
+  const ruleBn = String(item.rule_bn ?? "").trim();
+  if (!ruleBn) {
+    throw new Error("নিয়ম/ডকুমেন্টের বিবরণ আবশ্যক — খালি রাখা যাবে না।");
   }
 
-  const updatedList = isEditing
-    ? current.map((c) => (c.id === targetId ? prepared : c))
-    : [...current, prepared];
+  // Payload keys & types strictly match public.admission_rules columns
+  const dbPayload = {
+    rule_bn: ruleBn,
+    rule_en: String(item.rule_en ?? "").trim(),
+    type: item.type || "rule",
+    is_required: Boolean(item.is_required ?? true),
+    order_index: toOrderIndex(item.order_index, current.length + 1),
+    updated_at: nowIso,
+  };
 
+  let rows: unknown[] | null = null;
+  try {
+    rows = isEditing
+      ? await runAdminWrite(
+          () =>
+            supabase
+              .from("admission_rules")
+              .update(dbPayload)
+              .eq("id", targetId)
+              .select(),
+          { retryOnEmpty: true }
+        )
+      : await runAdminWrite(
+          () =>
+            supabase
+              .from("admission_rules")
+              .insert([{ id: targetId, ...dbPayload, created_at: nowIso }])
+              .select(),
+          { retryOnEmpty: false }
+        );
+  } catch (err) {
+    console.error("Supabase admission rule write failed:", err);
+    throw buildWriteError(err, { itemLabel: "নিয়ম/ডকুমেন্ট", action: "সংরক্ষণ", table: "admission_rules" });
+  }
+
+  if (!rows || rows.length === 0) {
+    throw new Error(
+      isEditing
+        ? `নিয়ম/ডকুমেন্ট আপডেট হয়নি: ডেটাবেজে "${targetId}" আইডির কোনো সারি পরিবর্তিত হয়নি (0 rows)। আইটেমটি ডেটাবেজে নেই অথবা RLS পলিসি আপডেট ব্লক করেছে। কোনো পরিবর্তন সংরক্ষিত হয়নি।`
+        : "নতুন নিয়ম/ডকুমেন্ট সংরক্ষিত হয়নি: ডেটাবেজে ০টি সারি যুক্ত হয়েছে (0 rows)। RLS INSERT পলিসি যাচাই করুন।"
+    );
+  }
+
+  const saved = mapRuleRow(rows[0] as Record<string, unknown>, dbPayload.order_index - 1);
+
+  // Update local cache only AFTER database confirmed the write
+  const latest = getCachedRules();
+  const updatedList = (
+    latest.some((c) => c.id === saved.id)
+      ? latest.map((c) => (c.id === saved.id ? saved : c))
+      : [...latest, saved]
+  ).sort((a, b) => a.order_index - b.order_index);
   saveRulesToCache(updatedList);
-  await logAdminActivity(
-    isEditing ? "UPDATE" : "CREATE",
-    "admission_rules",
-    `${isEditing ? "Updated" : "Added"} admission rule: ${prepared.rule_bn.slice(0, 30)}...`
-  );
 
-  return prepared;
+  try {
+    await logAdminActivity(
+      isEditing ? "UPDATE" : "CREATE",
+      "admission_rules",
+      `${isEditing ? "Updated" : "Added"} admission rule: ${saved.rule_bn.slice(0, 30)}...`
+    );
+  } catch (err) {
+    console.warn("Activity log failed (rule already saved in DB):", err);
+  }
+
+  return saved;
 }
 
 export async function deleteAdmissionRule(id: string): Promise<void> {
+  const targetId = String(id ?? "").trim();
+  if (!targetId) {
+    throw new Error("মুছে ফেলার জন্য বৈধ আইডি প্রয়োজন।");
+  }
   const current = getCachedRules();
-  const deletedItem = current.find((c) => c.id === id);
+  const deletedItem = current.find((c) => c.id === targetId);
 
+  let rows: unknown[] | null = null;
   try {
-    await supabase.from("admission_rules").delete().eq("id", id);
+    rows = await runAdminWrite(
+      () => supabase.from("admission_rules").delete().eq("id", targetId).select(),
+      { retryOnEmpty: true }
+    );
   } catch (err) {
-    console.warn("Supabase delete admission rule error, relying on cache:", err);
+    console.error("Supabase admission rule delete failed:", err);
+    throw buildWriteError(err, { itemLabel: "নিয়ম/ডকুমেন্ট", action: "মুছে ফেলা", table: "admission_rules" });
   }
 
-  const filtered = current.filter((c) => c.id !== id);
-  saveRulesToCache(filtered);
+  if (!rows || rows.length === 0) {
+    throw new Error(
+      "ডেটাবেজ থেকে নিয়ম/ডকুমেন্ট মুছে ফেলা হয়নি (0 rows)। আইটেমটি ইতিমধ্যে মুছে গেছে অথবা RLS DELETE পলিসি ব্লক করেছে।"
+    );
+  }
 
-  await logAdminActivity(
-    "DELETE",
-    "admission_rules",
-    `Deleted admission rule: ${deletedItem?.rule_bn.slice(0, 30) || id}`
-  );
+  saveRulesToCache(current.filter((c) => c.id !== targetId));
+
+  try {
+    await logAdminActivity(
+      "DELETE",
+      "admission_rules",
+      `Deleted admission rule: ${deletedItem?.rule_bn.slice(0, 30) || targetId}`
+    );
+  } catch (err) {
+    console.warn("Activity log failed (rule already deleted in DB):", err);
+  }
 }
 
 // ================= ADMISSION SCHEDULE & COUNTDOWN SETTINGS =================
