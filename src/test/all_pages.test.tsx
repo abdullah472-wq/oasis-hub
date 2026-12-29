@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
@@ -61,10 +61,13 @@ describe("All Public Pages Rendering", () => {
   it("renders NotFound", () => { render(wrap(<NotFound />)); });
   it("renders Sitemap", () => { render(wrap(<Sitemap />)); });
   it("renders PrivacyPolicy", () => { render(wrap(<PrivacyPolicy />)); });
-  it("renders the five back-row seats on TourLanding", async () => {
+  it("renders the completed tour recap on TourLanding without booking UI", async () => {
     render(wrap(<TourLanding />));
-    for (const seat of ["K1", "K2", "K3", "K4", "K5"]) {
-      await screen.findByText(seat);
-    }
+    expect(
+      screen.getByText("আলহামদুলিল্লাহ! বার্ষিক শিক্ষা সফর – ২০২৬ সফলভাবে সম্পন্ন হয়েছে।")
+    ).toBeTruthy();
+    const mediaLink = screen.getByRole("link", { name: /সফরের ছবি ও ভিডিও দেখুন/ });
+    expect(mediaLink.getAttribute("href")).toBe("/media");
+    expect(screen.queryByRole("button", { name: /বুকিং|নিবন্ধন|সিট নিশ্চিত/ })).toBeNull();
   });
 });

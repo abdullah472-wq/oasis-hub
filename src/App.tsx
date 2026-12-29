@@ -192,10 +192,10 @@ const ROUTE_PAGE_METAS: Record<
     descEn: "Institutional privacy policy regarding data protection, security, and guardian consent.",
   },
   "/tour-2026": {
-    bn: "শিক্ষা সফর ২০২৬",
-    en: "Study Tour 2026",
-    descBn: "বার্ষিক শিক্ষা সফর ২০২৬ (নন্দন পার্ক, সাভার) — আননূর তাহফিজুল কুরআন মাদ্রাসা। বাসের আসন বুকিং ও ডিজিটাল টিকিট।",
-    descEn: "Annual Study Tour 2026 (Nandan Park, Savar) — Annoor Tahfizul Quran Madrasa. Bus seat booking and e-ticket.",
+    bn: "শিক্ষা সফর ২০২৬ (সম্পন্ন)",
+    en: "Study Tour 2026 (Completed)",
+    descBn: "আলহামদুলিল্লাহ! আননূর তাহফিজুল কুরআন মাদ্রাসার বার্ষিক শিক্ষা সফর ২০২৬ সফলভাবে সম্পন্ন হয়েছে। সফরের স্মৃতি ও ছবি-ভিডিও।",
+    descEn: "Alhamdulillah! Annual Study Tour 2026 has been completed successfully — memories, photos and videos from Annoor Tahfizul Quran Madrasa.",
   },
 };
 

@@ -185,13 +185,13 @@ export const routes = [
   },
   {
     path: "/tour-2026",
-    priority: "0.9",
-    changefreq: "daily",
-    titleBn: "বার্ষিক শিক্ষা সফর ২০২৬ | নন্দন পার্ক, সাভার",
-    titleEn: "Annual Study Tour 2026 | Nandan Park, Savar",
-    descBn: "আননূর তাহফিজুল কুরআন মাদরাসার বার্ষিক শিক্ষা সফর ২০২৬। নন্দন পার্ক সাভার, সরাসরি লাইভ বাসের সিট বুকিং ও ই-টিকিট ডাউনলোড।",
-    descEn: "Annual Study Tour 2026 to Nandan Park, Savar by Annoor Tahfizul Quran Madrasa. Live bus seat booking and digital e-ticket.",
-    heading: "বার্ষিক শিক্ষা সফর – ২০২৬ | আনন্দঘন নন্দন পার্ক যাত্রা",
+    priority: "0.7",
+    changefreq: "monthly",
+    titleBn: "বার্ষিক শিক্ষা সফর ২০২৬ সম্পন্ন | নন্দন পার্ক, সাভার",
+    titleEn: "Annual Study Tour 2026 Completed | Nandan Park, Savar",
+    descBn: "আলহামদুলিল্লাহ! আননূর তাহফিজুল কুরআন মাদরাসার বার্ষিক শিক্ষা সফর ২০২৬ সফলভাবে সম্পন্ন হয়েছে। সফরের ছবি ও ভিডিও দেখুন মিডিয়া সেন্টারে।",
+    descEn: "Alhamdulillah! Annual Study Tour 2026 to Nandan Park, Savar by Annoor Tahfizul Quran Madrasa has been completed successfully. View photos and videos in our Media Center.",
+    heading: "আলহামদুলিল্লাহ! বার্ষিক শিক্ষা সফর – ২০২৬ সফলভাবে সম্পন্ন হয়েছে",
   },
 ];
 
