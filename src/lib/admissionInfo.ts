@@ -216,25 +216,37 @@ const isTableMissingError = (err: unknown): boolean => {
   );
 };
 
+const formatDbErrorDetails = (err: unknown): string => {
+  const e = asDbError(err);
+  const parts: string[] = [];
+  if (e.code) parts.push(`code=${e.code}`);
+  if (e.message) parts.push(`message=${e.message}`);
+  if (e.details) parts.push(`details=${e.details}`);
+  return parts.length > 0
+    ? `(Supabase: ${parts.join(" | ")})`
+    : "(Supabase: কোনো error.code/error.message পাওয়া যায়নি)";
+};
+
 const buildWriteError = (
   err: unknown,
   opts: { itemLabel: string; action: string; table: string }
 ): Error => {
   const e = asDbError(err);
   const prefix = opts.action ? `${opts.itemLabel} ${opts.action}` : opts.itemLabel;
+  const details = formatDbErrorDetails(e);
   if (isTableMissingError(e)) {
     return new Error(
-      `${prefix} ব্যর্থ: ডেটাবেজে '${opts.table}' টেবিলটি তৈরি নেই। অনুগ্রহ করে Supabase Dashboard → SQL Editor-এ 'supabase_admission_info_setup.sql' ফাইলের SQL রান করুন।`
+      `${prefix} ব্যর্থ: ডেটাবেজে '${opts.table}' টেবিলটি তৈরি নেই বা PostgREST স্কিমা ক্যাশে নেই। ` +
+        `.env-এর VITE_SUPABASE_URL (gzxyrfkmkzbehxtehbwn.supabase.co) প্রজেক্টে SQL রান হয়েছে কি না যাচাই করুন, অথবা Supabase Dashboard → SQL Editor-এ 'supabase_admission_info_setup.sql' রান করুন। ${details}`
     );
   }
   if (isRlsOrAuthError(e)) {
     return new Error(
-      `${prefix} ব্যর্থ: ডেটাবেজ অনুমতি (RLS পলিসি / অ্যাডমিন সেশন) প্রত্যাখ্যান করেছে। '${opts.table}' টেবিলে authenticated অ্যাডমিনের জন্য INSERT/UPDATE পলিসি সক্রিয় করুন এবং অ্যাডমিন প্যানেলে পুনরায় লগইন করুন।`
+      `${prefix} ব্যর্থ: ডেটাবেজ অনুমতি (RLS পলিসি / অ্যাডমিন সেশন) প্রত্যাখ্যান করেছে। ` +
+        `'${opts.table}' টেবিলে authenticated অ্যাডমিনের জন্য INSERT/UPDATE পলিসি সক্রিয় করুন এবং অ্যাডমিন প্যানেলে পুনরায় লগইন করুন। ${details}`
     );
   }
-  return new Error(
-    `${prefix} ডেটাবেজে ব্যর্থ হয়েছে: ${e.message || "অজানা ত্রুটি"}`
-  );
+  return new Error(`${prefix} ডেটাবেজে ব্যর্থ হয়েছে: ${details}`);
 };
 
 const toOrderIndex = (value: unknown, fallback: number): number => {
@@ -314,7 +326,7 @@ export async function getFeeItems(): Promise<FeeStructureItem[]> {
       .order("order_index", { ascending: true });
 
     if (error) {
-      console.warn("Failed to fetch fee items from Supabase:", error.message);
+      console.warn("Failed to fetch fee items from Supabase:", error.code, error.message);
       return getCachedFees();
     }
 
@@ -466,7 +478,7 @@ export async function getAdmissionRules(): Promise<AdmissionRuleItem[]> {
       .order("order_index", { ascending: true });
 
     if (error) {
-      console.warn("Failed to fetch admission rules from Supabase:", error.message);
+      console.warn("Failed to fetch admission rules from Supabase:", error.code, error.message);
       return getCachedRules();
     }
 

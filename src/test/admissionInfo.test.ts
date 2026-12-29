@@ -126,7 +126,9 @@ describe("Admission Info persistence (fee_structures & admission_rules)", () => 
     });
     vi.mocked(supabase.from).mockReturnValue(builder as never);
 
-    await expect(saveFeeItem(sampleFeeInput)).rejects.toThrow(/RLS/);
+    await expect(saveFeeItem(sampleFeeInput)).rejects.toThrow(
+      /code=42501 \| message=new row violates row-level security policy for table fee_structures/
+    );
     expect(localStorage.getItem(FEES_CACHE_KEY)).toBe(beforeCache);
     expect(logAdminActivity).not.toHaveBeenCalled();
   });
@@ -141,6 +143,9 @@ describe("Admission Info persistence (fee_structures & admission_rules)", () => 
     });
     vi.mocked(supabase.from).mockReturnValue(builder as never);
 
+    await expect(saveFeeItem(sampleFeeInput)).rejects.toThrow(
+      /code=PGRST205 \| message=Could not find the table 'public\.fee_structures' in the schema cache/
+    );
     await expect(saveFeeItem(sampleFeeInput)).rejects.toThrow(/supabase_admission_info_setup\.sql/);
     expect(logAdminActivity).not.toHaveBeenCalled();
   });
