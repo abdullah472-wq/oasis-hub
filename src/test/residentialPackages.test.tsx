@@ -44,9 +44,9 @@ describe("ResidentialPackages", () => {
     expect(ui.getByText("৭,০০০৳")).toBeInTheDocument();
     expect(ui.getByText("১০,০০০৳")).toBeInTheDocument();
     expect(ui.getByText("সর্বোচ্চ সুবিধা")).toBeInTheDocument();
-    expect(ui.getByText("খাবার ৩,৫০০ + বেতন ১,০০০ + আবাসন ৫০০")).toBeInTheDocument();
-    expect(ui.getByText("খাবার ৫,৫০০ + বেতন ১,০০০ + আবাসন ৫০০")).toBeInTheDocument();
-    expect(ui.getByText("খাবার ৭,৫০০ + বেতন ১,০০০ + আবাসন ১,৫০০")).toBeInTheDocument();
+    expect(ui.getByText("খাবার ৩,০০০ + বেতন ১,৫০০ + আবাসন ৫০০")).toBeInTheDocument();
+    expect(ui.getByText("খাবার ৫,০০০ + বেতন ১,৫০০ + আবাসন ৫০০")).toBeInTheDocument();
+    expect(ui.getByText("খাবার ৭,০০০ + বেতন ১,৫০০ + আবাসন ১,৫০০")).toBeInTheDocument();
     expect(ui.getByText("তিন বেলা পুষ্টিকর খাবার")).toBeInTheDocument();
     expect(ui.getByText("প্রাথমিক চিকিৎসা ও বছরে দুবার স্বাস্থ্য পরীক্ষা")).toBeInTheDocument();
     expect(ui.getByText("প্রতি বেলায় অতিরিক্ত তরকারির অপশন")).toBeInTheDocument();

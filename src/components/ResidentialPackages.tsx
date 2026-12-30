@@ -58,7 +58,7 @@ const PACKAGES: PackageInfo[] = [
     id: "regular",
     name: "রেগুলার",
     price: "৫,০০০৳",
-    breakdown: "খাবার ৩,৫০০ + বেতন ১,০০০ + আবাসন ৫০০",
+    breakdown: "খাবার ৩,০০০ + বেতন ১,৫০০ + আবাসন ৫০০",
     badge: "আবাসিক প্যাকেজ",
     icon: <BedDouble className="h-5 w-5" />,
     features: [
@@ -71,7 +71,7 @@ const PACKAGES: PackageInfo[] = [
     id: "premium",
     name: "প্রিমিয়াম",
     price: "৭,০০০৳",
-    breakdown: "খাবার ৫,৫০০ + বেতন ১,০০০ + আবাসন ৫০০",
+    breakdown: "খাবার ৫,০০০ + বেতন ১,৫০০ + আবাসন ৫০০",
     badge: "অতিরিক্ত খাবার সুবিধা",
     icon: <Utensils className="h-5 w-5" />,
     features: [
@@ -84,7 +84,7 @@ const PACKAGES: PackageInfo[] = [
     id: "vip",
     name: "VIP",
     price: "১০,০০০৳",
-    breakdown: "খাবার ৭,৫০০ + বেতন ১,০০০ + আবাসন ১,৫০০",
+    breakdown: "খাবার ৭,০০০ + বেতন ১,৫০০ + আবাসন ১,৫০০",
     badge: "সর্বোচ্চ সুবিধা",
     icon: <Sparkles className="h-5 w-5" />,
     features: [
