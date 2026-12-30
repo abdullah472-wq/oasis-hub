@@ -243,6 +243,256 @@
     size: A4 portrait;
     margin: 1cm 1cm 1cm 1cm;
   }
+
+  /* Residential Packages: clean A4 print sheet (portal child of body) */
+  body.printing-residential-packages > #root {
+    display: none !important;
+  }
+
+  body.printing-residential-packages > #residential-print-root {
+    display: block !important;
+    width: 100%;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .residential-print-sheet {
+    font-family: 'Noto Serif Bengali', serif;
+    color: #040D33;
+    font-size: 9pt;
+    line-height: 1.4;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .rp-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid #08185A;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+
+  .rp-logo {
+    width: 54px;
+    height: 54px;
+    object-fit: contain;
+  }
+
+  .rp-header-text h1 {
+    font-size: 15pt;
+    font-weight: 800;
+    color: #08185A;
+    margin: 0;
+  }
+
+  .rp-header-text p {
+    margin: 2px 0 0;
+    font-size: 8pt;
+    color: #1E293B;
+  }
+
+  .rp-title {
+    font-size: 13pt;
+    font-weight: 800;
+    color: #08185A;
+    margin: 0 0 2px;
+  }
+
+  .rp-subtitle,
+  .rp-menu-hint,
+  .rp-footer-note {
+    margin: 0 0 8px;
+    font-size: 8pt;
+    color: #334155;
+  }
+
+  .rp-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .rp-card {
+    border: 1.5px solid #08185A;
+    border-radius: 8px;
+    background: #FFFFFF;
+    padding: 8px 10px;
+    break-inside: avoid;
+  }
+
+  .rp-card-vip {
+    background: linear-gradient(145deg, #08185A, #040D33);
+    border-color: #040D33;
+    color: #FFFFFF;
+  }
+
+  .rp-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .rp-card-name {
+    font-size: 10.5pt;
+    font-weight: 800;
+    color: #08185A;
+  }
+
+  .rp-card-vip .rp-card-name,
+  .rp-card-vip .rp-price,
+  .rp-card-vip .rp-features,
+  .rp-card-vip .rp-cta {
+    color: #FFFFFF;
+  }
+
+  .rp-badge-light,
+  .rp-badge-accent {
+    font-size: 7pt;
+    font-weight: 700;
+    border-radius: 99px;
+    padding: 2px 6px;
+  }
+
+  .rp-badge-light {
+    background: #EEF2FF;
+    color: #08185A;
+  }
+
+  .rp-badge-accent {
+    background: #F15A24;
+    color: #FFFFFF;
+  }
+
+  .rp-price {
+    font-size: 13pt;
+    font-weight: 900;
+    color: #08185A;
+    margin: 4px 0 2px;
+  }
+
+  .rp-price span {
+    font-size: 8pt;
+    font-weight: 600;
+  }
+
+  .rp-breakdown {
+    font-size: 7.4pt;
+    font-weight: 600;
+    background: #EEF2FF;
+    color: #08185A;
+    border-radius: 4px;
+    padding: 3px 5px;
+    margin: 0 0 6px;
+  }
+
+  .rp-card-vip .rp-breakdown {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+
+  .rp-features {
+    margin: 0 0 6px;
+    padding-right: 14px;
+    list-style: disc;
+    font-size: 7.7pt;
+    color: #1E293B;
+  }
+
+  .rp-features li {
+    margin-bottom: 3px;
+  }
+
+  .rp-cta {
+    font-size: 7.6pt;
+    font-weight: 700;
+    color: #08185A;
+    margin: 0;
+  }
+
+  .rp-notes {
+    border: 1px solid rgba(8, 24, 90, 0.2);
+    background: #EEF2FF;
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    color: #08185A;
+    font-size: 8pt;
+    font-weight: 600;
+  }
+
+  .rp-notes p {
+    margin: 1px 0;
+  }
+
+  .rp-menu-title {
+    font-size: 11pt;
+    font-weight: 800;
+    color: #08185A;
+    margin: 0 0 2px;
+  }
+
+  .rp-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 7.8pt;
+    margin-bottom: 8px;
+  }
+
+  .rp-table th {
+    background: #08185A;
+    color: #FFFFFF;
+    font-weight: 700;
+    padding: 5px 6px;
+    text-align: right;
+    border: 1px solid #08185A;
+  }
+
+  .rp-table td {
+    border: 1px solid #C7D2FE;
+    padding: 5px 6px;
+    vertical-align: top;
+    text-align: right;
+    color: #040D33;
+  }
+
+  .rp-day-col,
+  .rp-day-cell {
+    width: 12%;
+    font-weight: 800;
+  }
+
+  .rp-extras {
+    display: block;
+    color: #F15A24;
+    font-size: 7pt;
+    margin-top: 2px;
+  }
+
+  .rp-vip-snacks {
+    border: 1.5px solid #F15A24;
+    background: #FFF4ED;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 8pt;
+    font-weight: 700;
+    color: #040D33;
+    margin-bottom: 6px;
+  }
+
+  .rp-footer-note {
+    text-align: center;
+    margin: 0;
+  }
+}
+
+#residential-print-root {
+  display: none;
 }
 
 

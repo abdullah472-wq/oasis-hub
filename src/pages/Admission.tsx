@@ -30,6 +30,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useSiteSettings, formatRegistrationNumber } from "@/lib/siteSettings";
 import WaveDivider from "@/components/WaveDivider";
 import AdmissionCountdownBanner from "@/components/admission/AdmissionCountdownBanner";
+import ResidentialPackages from "@/components/ResidentialPackages";
 import { springIn, springInDelay } from "@/lib/animations";
 import {
   getFeeItems,
@@ -211,6 +212,14 @@ const Admission = () => {
             >
               <CreditCard className="h-4 w-4" />
               <span>{t("ফি কাঠামো", "Fee Structure")}</span>
+            </a>
+            <a
+              href="#residential-packages"
+              onClick={(e) => { e.preventDefault(); scrollToSection("residential-packages"); }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+            >
+              <Utensils className="h-4 w-4" />
+              <span>{t("আবাসিক প্যাকেজ", "Residential Packages")}</span>
             </a>
             <a
               href="#rules-requirements"
@@ -518,6 +527,11 @@ const Admission = () => {
                 ))}
             </div>
           )}
+        </section>
+
+        {/* ================= SECTION 1B: RESIDENTIAL PACKAGES & WEEKLY MENU ================= */}
+        <section id="residential-packages-wrapper" className="scroll-mt-36">
+          <ResidentialPackages />
         </section>
 
         {/* ================= SECTION 2: ADMISSION RULES & REQUIREMENTS ================= */}
@@ -850,7 +864,7 @@ const Admission = () => {
                   <div>
                     <p className="text-xs text-muted-foreground">{t("হটলাইন / ভর্তি ডেস্ক", "Hotline / Desk")}</p>
                     <a
-                      href={`tel:${(settings.hotline_or_whatsapp || settings.phone_primary || "01820811511").replace(/[\s\-\(\)]/g, "")}`}
+                      href={`tel:${(settings.hotline_or_whatsapp || settings.phone_primary || "01820811511").replace(/[\s\-()]/g, "")}`}
                       className="text-base font-bold text-foreground hover:text-primary transition-colors"
                     >
                       {settings.hotline_or_whatsapp || settings.phone_primary || "+880 1820-811511"}
@@ -913,7 +927,7 @@ const Admission = () => {
                   {settings.institution_name_en || "Annoor Tahfizul Quran Madrasa"}
                 </p>
                 <p className="text-[10px] text-slate-600 font-mono mt-0.5">
-                  {Boolean(formatRegistrationNumber(settings, "bn"))
+                  {formatRegistrationNumber(settings, "bn")
                     ? `${formatRegistrationNumber(settings, "bn")} | `
                     : ""}
                   ক্যাম্পাস: {settings.address_boys_campus_bn || "কাপাসিয়া বাজার, কাপাসিয়া, গাজীপুর"}
