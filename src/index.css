@@ -347,7 +347,38 @@
   .rp-card-vip .rp-price,
   .rp-card-vip .rp-features,
   .rp-card-vip .rp-cta {
-    color: #FFFFFF;
+    color: #FFFFFF !important;
+  }
+
+  .rp-card-vip .rp-card-name {
+    font-size: 11.5pt;
+    font-weight: 800;
+  }
+
+  .rp-card-vip .rp-price {
+    font-size: 14pt;
+    font-weight: 900;
+  }
+
+  .rp-card-vip .rp-breakdown {
+    color: #FFFFFF !important;
+    font-size: 8.2pt;
+    font-weight: 700;
+  }
+
+  .rp-card-vip .rp-features {
+    font-size: 8.4pt;
+    font-weight: 600;
+  }
+
+  .rp-card-vip .rp-features li {
+    color: #FFFFFF !important;
+    font-weight: 600;
+  }
+
+  .rp-card-vip .rp-cta {
+    font-size: 8.4pt;
+    font-weight: 700;
   }
 
   .rp-badge-light,
@@ -440,7 +471,8 @@
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    font-size: 7.8pt;
+    font-size: 12.5px;
+    line-height: 1.6;
     margin-bottom: 8px;
   }
 
@@ -448,17 +480,19 @@
     background: #08185A;
     color: #FFFFFF;
     font-weight: 700;
-    padding: 5px 6px;
+    font-size: 12.5px;
+    padding: 9px 8px;
     text-align: right;
     border: 1px solid #08185A;
   }
 
   .rp-table td {
     border: 1px solid #C7D2FE;
-    padding: 5px 6px;
+    padding: 8px 8px;
     vertical-align: top;
     text-align: right;
     color: #040D33;
+    line-height: 1.55;
   }
 
   .rp-day-col,
@@ -470,8 +504,10 @@
   .rp-extras {
     display: block;
     color: #F15A24;
-    font-size: 7pt;
-    margin-top: 2px;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 3px;
+    font-weight: 600;
   }
 
   .rp-vip-snacks {
